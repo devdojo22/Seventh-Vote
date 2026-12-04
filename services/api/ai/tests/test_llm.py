@@ -23,12 +23,14 @@ from ai.llm import (
 )
 from ai.tests.helpers import CLAUDE_ANSWER, claude_reply, fake_claude
 
-VERSION = SimpleNamespace(name="Dana Data", district="District 1", political_style="Asks for numbers.")
+VERSION = SimpleNamespace(
+    name="Dana Data", district="District 1", political_style="Asks for numbers.", voice_description="", voice_example={}
+)
 AGENDA = {"title": "Data center moratorium", "description": "A 12-month pause.", "ask": "Approval"}
 
 
 def piece(kind, text, source_name="", source_url=""):
-    return SimpleNamespace(kind=kind, text=text, source_name=source_name, source_url=source_url)
+    return SimpleNamespace(kind=kind, text=text, source_name=source_name, source_url=source_url, pinned=False)
 
 
 PIECES = [
@@ -46,7 +48,8 @@ class AskMemberTests(SimpleTestCase):
             result = ask_member(VERSION, AGENDA, PIECES)
         self.assertEqual(
             set(result),
-            {"stance", "confidence", "answer", "reasoning", "concerns", "levers", "questions", "citations"},
+            {"stance", "confidence", "answer", "reasoning", "concerns", "levers", "questions", "citations", "checks",
+             "generation"},
         )
 
     def test_stance_answer_and_reasoning_come_through(self):

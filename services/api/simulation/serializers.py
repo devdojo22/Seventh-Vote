@@ -35,5 +35,16 @@ class AgendaSerializer(serializers.Serializer):
         max_length=20000, error_messages={"blank": "Add a description of the agenda item."}
     )
     category = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    # The category's id (e.g. "budget_taxes"), matched against the topic of the member's issue positions.
+    # `category` above is only its display label.
+    categoryId = serializers.RegexField(
+        r"^[a-z0-9_]{1,100}$", required=False,
+        error_messages={"invalid": "Category id must be lowercase letters, digits and underscores."},
+    )
     ask = serializers.CharField(required=False, allow_blank=True, max_length=100)
+    # Council members sponsoring the item, by name or slug. Sponsor phrases in the title or description
+    # ("Sponsors: Green and Cooper-Sutton") are found too (simulation.sponsors).
+    sponsors = serializers.ListField(
+        required=False, child=serializers.CharField(max_length=200), max_length=20
+    )
     context = AgendaContextSerializer(required=False)

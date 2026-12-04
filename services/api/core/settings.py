@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from core.env import env_choice, env_int, env_str
+from core.env import env_choice, env_float, env_int, env_str
 
 LLM_EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 
@@ -83,7 +83,7 @@ JWT_ISSUER = os.environ.get("JWT_ISSUER", "seventh-vote-auth")
 JWT_AUDIENCE = os.environ.get("JWT_AUDIENCE", "seventh-vote")
 AUTH_SERVICE_URL = os.environ.get("AUTH_SERVICE_URL", "http://auth:4000").rstrip("/")
 
-# --- M4: AI simulation. Deployment configuration only; defaults are the values the app was built with. ---
+# AI simulation. Deployment configuration only; defaults are the values the app was built with. ---
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY") or None
 LLM_MODEL = env_str("LLM_MODEL", "claude-opus-5-5")
 LLM_EFFORT = env_choice("LLM_EFFORT", "medium", LLM_EFFORT_LEVELS)
@@ -98,6 +98,13 @@ EMBEDDING_CACHE_DIR = env_str("EMBEDDING_CACHE_DIR", "/models")
 
 # Dossier pieces retrieved per member and sent to Claude as evidence.
 SIMULATION_EVIDENCE_COUNT = env_int("SIMULATION_EVIDENCE_COUNT", 6, minimum=1, maximum=20)
+# Diversity of those pieces (maximal marginal relevance, ai.retrieval). "off" keeps the plain closest-first
+# search. With "on", the pieces are chosen from the SIMULATION_EVIDENCE_POOL closest ones, trading closeness to
+# the agenda (weight SIMULATION_EVIDENCE_DIVERSITY) against similarity to pieces already chosen (1 minus it):
+# 1.0 is the plain search, lower values skip more near-repeats such as several readings of the same ordinance.
+SIMULATION_EVIDENCE_MMR = env_choice("SIMULATION_EVIDENCE_MMR", "on", ("on", "off")) == "on"
+SIMULATION_EVIDENCE_DIVERSITY = env_float("SIMULATION_EVIDENCE_DIVERSITY", 0.85, minimum=0.0, maximum=1.0)
+SIMULATION_EVIDENCE_POOL = env_int("SIMULATION_EVIDENCE_POOL", 20, minimum=1, maximum=100)
 # Members whose Claude calls run at the same time in one simulation.
 SIMULATION_MAX_WORKERS = env_int("SIMULATION_MAX_WORKERS", 13, minimum=1, maximum=32)
 # Wall-clock budget for one simulation, Claude retries included. Kept below gunicorn's --timeout (300 in

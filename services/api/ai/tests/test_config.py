@@ -82,7 +82,9 @@ class EvidenceCountTests(APITestCase):
 
 @override_settings(ANTHROPIC_API_KEY="test-key")
 class LlmTokenTests(SimpleTestCase):
-    VERSION = SimpleNamespace(name="Dana Data", district="District 1", political_style="")
+    VERSION = SimpleNamespace(
+        name="Dana Data", district="District 1", political_style="", voice_description="", voice_example={}
+    )
     AGENDA = {"title": "Item", "description": "Pitch"}
 
     @override_settings(LLM_MAX_TOKENS=1234)
