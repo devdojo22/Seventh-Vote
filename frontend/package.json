@@ -2,7 +2,7 @@
   "name": "seventh-vote-frontend",
   "private": true,
   "version": "0.1.0",
-  "description": "Seventh Vote — frontend-only council rehearsal Tool",
+  "description": "Seventh Vote — The Digital Governing Body Rehearsal Platform",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,10 +11,15 @@
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/montserrat": "^5.2.8",
+    "@fontsource/palanquin": "^5.2.8",
+    "@fontsource/plus-jakarta-sans": "^5.2.8",
     "@hookform/resolvers": "^5.9.1",
+    "@react-pdf/renderer": "^4.9.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-hook-form": "^7.89.0",
@@ -38,6 +43,7 @@
     "tailwindcss": "^4.1.0",
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.71.1",
-    "vite": "^6.3.5"
+    "vite": "^6.3.5",
+    "vitest": "~3.2.7"
   }
 }

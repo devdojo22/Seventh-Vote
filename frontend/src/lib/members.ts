@@ -1,19 +1,18 @@
-import { rehearsalRules } from '@/data/rehearsal-rules';
 import { isHttpUrl } from '@/lib/url';
-import type { CouncilConfig, CouncilOfficer } from '@/types/council';
 import type { Member, PoliticalStyle, TwinVoice } from '@/types/member';
 import type { Citation } from '@/types/simulation';
 
 export type MayorPosture = 'ally' | 'independent' | 'critic';
 export type RecordDepthLabel = 'Strong' | 'Moderate' | 'Thin';
 
-const THIN_RECORD_PENALTY = 3;
 const FULL_RECORD_SCORE = 20;
 const MAX_DOSSIER_SOURCES = 15;
 const NO_LEADERSHIP_ROLE = /^\s*none/i;
-const NOT_A_COUNCIL_OFFICE = /committee|emeritus|\b(former|past|ex|elect|outgoing|incoming|not)\b/i;
+const NOT_A_CURRENT_ROLE = /\b(former|past|previous|outgoing|emeritus|elect|incoming|no role)\b/i;
 
 export function initials(name: string): string {
+  const first = name.trim().split(/\s+/)[0] ?? '';
+  if (/^[A-Z]{2}$/.test(first)) return first;
   return name
     .split(/\s+/)
     .filter((part) => !['Sr.', 'Jr.'].includes(part))
@@ -41,11 +40,10 @@ export const POSTURE_CLASSES: Record<MayorPosture, string> = {
 };
 
 export function recordDepth(member: Member): { label: RecordDepthLabel; percent: number } {
-  let score =
+  const score =
     member.key_votes.length +
     Object.keys(member.issue_positions).length * 2 +
     member.notable_quotes.filter((q) => isHttpUrl(q.source_url)).length;
-  if (rehearsalRules.thinRecordMemberIds.includes(member.id)) score -= THIN_RECORD_PENALTY;
   const percent = Math.round(Math.min(100, Math.max(0, (score / FULL_RECORD_SCORE) * 100)));
   if (score >= 16) return { label: 'Strong', percent };
   if (score >= 11) return { label: 'Moderate', percent };
@@ -66,7 +64,9 @@ export function unreviewedSummary(members: readonly Member[]): string | null {
 
 export function primaryRole(member: Member): string {
   if (!NO_LEADERSHIP_ROLE.test(member.leadership_role)) return member.leadership_role;
-  const chaired = Object.entries(member.committees).find(([, role]) => /chair/i.test(role));
+  const chaired = Object.entries(member.committees).find(
+    ([, role]) => /chair/i.test(role) && !NOT_A_CURRENT_ROLE.test(role),
+  );
   return chaired ? `${chaired[1]} · ${chaired[0]}` : 'Council member';
 }
 
@@ -77,40 +77,6 @@ export function sinceYear(tookOffice: string): string {
 export function fieldText(value: string | PoliticalStyle | TwinVoice): string {
   if (typeof value === 'string') return value;
   return 'description' in value ? value.description : value.style;
-}
-
-function councilOffice(role: string): 'chair' | 'viceChair' | null {
-  if (NO_LEADERSHIP_ROLE.test(role)) return null;
-  const title = role.split(/[(;—–]|\s-\s/)[0] ?? '';
-  if (NOT_A_COUNCIL_OFFICE.test(title)) return null;
-  if (/\bvice[-\s]?chair(man|woman|person)?\b/i.test(title)) return 'viceChair';
-  return /\bchair(man|woman|person)?\b/i.test(title) ? 'chair' : null;
-}
-
-export function councilOfficers(
-  members: Member[],
-  fallback: CouncilConfig['leadershipFallback'],
-): CouncilOfficer[] {
-  const named = {
-    chair: members.find((m) => councilOffice(m.leadership_role) === 'chair'),
-    viceChair: members.find((m) => councilOffice(m.leadership_role) === 'viceChair'),
-    chairEmeritus: members.find((m) => /chair emeritus/i.test(m.leadership_role)),
-  };
-  if (!fallback) {
-    return [
-      named.chair && { title: 'Chair', name: named.chair.name },
-      named.viceChair && { title: 'Vice Chair', name: named.viceChair.name },
-      named.chairEmeritus && { title: 'Chair Emeritus', name: named.chairEmeritus.name },
-    ].filter((officer) => officer !== undefined);
-  }
-  return [
-    { title: fallback.chair.title, name: named.chair?.name ?? fallback.chair.name },
-    { title: fallback.viceChair.title, name: named.viceChair?.name ?? fallback.viceChair.name },
-    {
-      title: fallback.chairEmeritus.title,
-      name: named.chairEmeritus?.name ?? fallback.chairEmeritus.name,
-    },
-  ];
 }
 
 export function buildSourceCloud(members: Member[], rulesOfProcedure: Citation | null): Citation[] {

@@ -1,5 +1,14 @@
 import type { CouncilConfig } from '@/types/council';
 
+export const MEMPHIS_SNAPSHOT_MEMBER_SLUGS: readonly string[] = [
+  'jb-smiley-jr',
+  'jana-swearengen-washington',
+  'jerri-green',
+  'michalyn-easter-thomas',
+  'rhonda-logan',
+  'edmund-ford-sr',
+  'janika-white',
+];
 
 export const councilConfig: Omit<CouncilConfig, 'seatCount'> = {
   councilName: 'Memphis City Council',
@@ -11,11 +20,6 @@ export const councilConfig: Omit<CouncilConfig, 'seatCount'> = {
     name: 'Memphis City Council Rules of Procedure',
     url: 'https://memphistn.gov/wp-content/uploads/2025/09/Council-Rules-of-Procedure-092025.pdf',
     label: 'Council Rules of Procedure (through Sep. 9, 2025)',
-  },
-  leadershipFallback: {
-    chair: { title: 'Chairwoman', name: 'Jana Swearengen-Washington' },
-    viceChair: { title: 'Vice Chairman', name: 'Chase Carlisle' },
-    chairEmeritus: { title: 'Chair Emeritus', name: 'JB Smiley, Jr.' },
   },
   procedure: {
     oneShotStakes: {

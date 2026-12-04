@@ -30,7 +30,79 @@ class AuthenticatedPrincipal:
     workspace_id: str | None
     role: str | None
     permissions: dict[str, bool] | None = field(default=None)
+    # M4/04: the workspace's vote rules {"bodySize", "majorityThreshold", "quorum", "actions", "recusal",
+    # "tieBreak"}; None until its Principal sets them. Saved with each simulation run as they were at its start.
+    vote_rules: dict | None = field(default=None)
     is_authenticated = True
+
+
+VOTE_RULE_KEYS = ("bodySize", "majorityThreshold", "quorum")
+# The auth service's RecusalMode and TieBreak; the first of each is its column default.
+RECUSAL_MODES = ("excluded", "present")
+TIE_BREAKS = ("fails", "chair", "passes")
+
+
+def _positive_int(n) -> bool:
+    # bool is an int subclass in Python; the contract is a whole number of at least 1.
+    return isinstance(n, int) and not isinstance(n, bool) and n >= 1
+
+
+def _threshold(value) -> dict | None:
+    """One action's threshold (the auth service's VoteThreshold), or None if it is not one of the four shapes."""
+    if not isinstance(value, dict):
+        return None
+    kind = value.get("type")
+    if kind == "count" and _positive_int(value.get("needed")):
+        return {"type": "count", "needed": value["needed"]}
+    if kind == "fraction":
+        top, bottom, of = value.get("numerator"), value.get("denominator"), value.get("of")
+        if _positive_int(top) and _positive_int(bottom) and top <= bottom and of in ("seats", "present"):
+            return {"type": "fraction", "numerator": top, "denominator": bottom, "of": of}
+        return None
+    if kind in ("present_majority", "consent"):
+        return {"type": kind}
+    return None
+
+
+def _action_rule(value) -> dict | None:
+    """One action type's rule with only the known fields, or None if it is malformed (so it is left out rather
+    than reaching the vote count)."""
+    if not isinstance(value, dict):
+        return None
+    threshold = _threshold(value.get("threshold"))
+    action_id, label = value.get("id"), value.get("label")
+    if threshold is None or not isinstance(action_id, str) or not action_id or action_id == "ordinary":
+        return None
+    if not isinstance(label, str) or not label:
+        return None
+    note = value.get("note")
+    return {
+        "id": action_id,
+        "label": label,
+        "threshold": threshold,
+        "note": note if isinstance(note, str) else "",
+        "verified": value.get("verified") is not False,
+    }
+
+
+def _vote_rules(value) -> dict | None:
+    """The vote rules from /auth/me/access, or None if they are not set or the three numbers are not the expected
+    shape. The procedure (actions, recusal, tie-break) is kept too, read leniently: a malformed or repeated action
+    is dropped, and an unknown recusal or tie-break is its default."""
+    if not isinstance(value, dict):
+        return None
+    rules = {key: value.get(key) for key in VOTE_RULE_KEYS}
+    if not all(_positive_int(n) for n in rules.values()):
+        return None
+    actions = value.get("actions")
+    rules["actions"] = []
+    for action in actions if isinstance(actions, list) else []:
+        rule = _action_rule(action)
+        if rule is not None and rule["id"] not in {a["id"] for a in rules["actions"]}:
+            rules["actions"].append(rule)
+    rules["recusal"] = value.get("recusal") if value.get("recusal") in RECUSAL_MODES else RECUSAL_MODES[0]
+    rules["tieBreak"] = value.get("tieBreak") if value.get("tieBreak") in TIE_BREAKS else TIE_BREAKS[0]
+    return rules
 
 
 def _is_uuid(value) -> bool:
@@ -124,6 +196,7 @@ class AuthServiceJWTAuthentication(BaseAuthentication):
             workspace_id=workspace_id if workspace_id == claims.get("wid") else None,
             role=account.get("role") if workspace_id == claims.get("wid") else None,
             permissions=account.get("permissions") if workspace_id == claims.get("wid") else None,
+            vote_rules=_vote_rules(account.get("voteRules")) if workspace_id == claims.get("wid") else None,
         )
         return principal, claims
 

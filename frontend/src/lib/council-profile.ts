@@ -1,37 +1,32 @@
-import { councilConfig } from '@/data/council';
-import { rehearsalRules } from '@/data/rehearsal-rules';
+import { councilConfig, MEMPHIS_SNAPSHOT_MEMBER_SLUGS } from '@/data/council';
 import { SESSION_DEFAULTS } from '@/data/session-defaults';
-import { ORDINARY_INFERENCE_NOTE, PROCEDURAL_RULES } from '@/data/voting-rules';
+import type { ActionVoteRule, VoteRules } from '@/features/access/access-api';
+import { DEFAULT_PROCEDURE, fractionOf } from '@/lib/simulation/thresholds';
 import type { CouncilConfig } from '@/types/council';
 import type { Member } from '@/types/member';
-import type { ActionRule, RehearsalRules, SessionInput } from '@/types/simulation';
+import type { ActionRule, SessionInput, VoteProcedure } from '@/types/simulation';
 
 export type SessionDefaults = Omit<SessionInput, 'districts' | 'attendance'>;
 
 export interface CouncilProfile {
   config: CouncilConfig;
   rules: ActionRule[];
+  procedure: VoteProcedure;
   sessionDefaults: SessionDefaults;
   snapshot: boolean;
 }
 
+type SavedVoteRules = Pick<
+  VoteRules,
+  'bodySize' | 'majorityThreshold' | 'actions' | 'recusal' | 'tieBreak'
+>;
+
 export interface WorkspaceInfo {
   name: string;
-  voteRules: { bodySize: number; majorityThreshold: number } | null;
+  voteRules: SavedVoteRules | null;
 }
 
-function snapshotMemberIds(rules: RehearsalRules): Set<string> {
-  return new Set([
-    rules.moratorium.leadSponsorId,
-    ...rules.moratorium.sponsorIds,
-    rules.loganMoratorium.memberId,
-    ...rules.noDirectVoiceMemberIds,
-    ...rules.thinRecordMemberIds,
-    rules.blocWatch.memberId,
-  ]);
-}
-
-const SNAPSHOT_MEMBER_IDS = snapshotMemberIds(rehearsalRules);
+const SNAPSHOT_MEMBER_IDS = new Set(MEMPHIS_SNAPSHOT_MEMBER_SLUGS);
 
 export function holdsSnapshot(members: Member[]): boolean {
   return members.some((m) => SNAPSHOT_MEMBER_IDS.has(m.id));
@@ -50,28 +45,90 @@ const NEUTRAL_SESSION_DEFAULTS: SessionDefaults = {
   committeeChair: '',
 };
 
-function ordinaryRule(
-  seatCount: number,
-  voteRules: WorkspaceInfo['voteRules'],
-  inferenceNote: string,
-): ActionRule {
+const ORDINARY = {
+  id: 'ordinary',
+  label: 'Ordinary ordinance or resolution',
+  basis: 'full',
+} as const;
+
+function inferredOrdinaryRule(seatCount: number): ActionRule {
   return {
-    id: 'ordinary',
-    label: 'Ordinary ordinance or resolution',
-    basis: 'full',
-    needed: voteRules?.majorityThreshold ?? Math.floor(seatCount / 2) + 1,
-    verified: voteRules !== null,
-    note: voteRules ? 'From this workspace’s vote rules' : inferenceNote,
+    ...ORDINARY,
+    needed: Math.floor(seatCount / 2) + 1,
+    verified: false,
+    note: 'Working inference only · a majority of seats until this workspace’s vote rules are set',
   };
 }
 
-function neutralRules(seatCount: number, voteRules: WorkspaceInfo['voteRules']): ActionRule[] {
+export function toActionRule(action: ActionVoteRule, seatCount: number): ActionRule {
+  const base = { id: action.id, label: action.label, verified: action.verified, note: action.note };
+  const { threshold } = action;
+  switch (threshold.type) {
+    case 'count':
+      return { ...base, basis: 'full', needed: threshold.needed };
+    case 'fraction':
+      return threshold.of === 'seats'
+        ? {
+            ...base,
+            basis: 'full',
+            needed: fractionOf(seatCount, threshold.numerator, threshold.denominator),
+          }
+        : {
+            ...base,
+            basis: 'present',
+            fraction: { numerator: threshold.numerator, denominator: threshold.denominator },
+          };
+    case 'present_majority':
+      return { ...base, basis: 'present' };
+    case 'consent':
+      return { ...base, basis: 'consent' };
+  }
+}
+
+const isPositiveWhole = (n: number) => Number.isInteger(n) && n >= 1;
+
+export function isUsableAction(action: ActionVoteRule): boolean {
+  if (!action.id || action.id === ORDINARY.id || !action.label) return false;
+  const { threshold } = action;
+  switch (threshold.type) {
+    case 'count':
+      return isPositiveWhole(threshold.needed);
+    case 'fraction':
+      return (
+        isPositiveWhole(threshold.numerator) &&
+        isPositiveWhole(threshold.denominator) &&
+        threshold.numerator <= threshold.denominator
+      );
+    case 'present_majority':
+    case 'consent':
+      return true;
+  }
+}
+
+function usableActions(actions: readonly ActionVoteRule[]): ActionVoteRule[] {
+  const seen = new Set<string>();
+  return actions.filter((action) => {
+    if (!isUsableAction(action) || seen.has(action.id)) return false;
+    seen.add(action.id);
+    return true;
+  });
+}
+
+function savedRules(seatCount: number, voteRules: SavedVoteRules): ActionRule[] {
   return [
-    ordinaryRule(
-      seatCount,
-      voteRules,
-      'Working inference only · a majority of seats until this workspace’s vote rules are set',
-    ),
+    {
+      ...ORDINARY,
+      needed: voteRules.majorityThreshold,
+      verified: true,
+      note: 'From this workspace’s vote rules',
+    },
+    ...usableActions(voteRules.actions).map((action) => toActionRule(action, seatCount)),
+  ];
+}
+
+function inferredRules(seatCount: number): ActionRule[] {
+  return [
+    inferredOrdinaryRule(seatCount),
     {
       id: 'defer_drop',
       label: 'Defer or drop item',
@@ -97,7 +154,6 @@ function neutralConfig(seatCount: number, workspace: WorkspaceInfo): CouncilConf
     snapshotLabel: 'Workspace dossiers',
     snapshotNote: 'Runs against this workspace’s dossiers.',
     rulesOfProcedure: null,
-    leadershipFallback: null,
     procedure: {
       oneShotStakes: null,
       committeeReferralHint: '',
@@ -114,18 +170,14 @@ function neutralConfig(seatCount: number, workspace: WorkspaceInfo): CouncilConf
 export function councilProfile(members: Member[], workspace: WorkspaceInfo): CouncilProfile {
   const { voteRules } = workspace;
   const seatCount = voteRules?.bodySize ?? members.length;
-  if (holdsSnapshot(members)) {
-    return {
-      config: { ...councilConfig, seatCount },
-      rules: [ordinaryRule(seatCount, voteRules, ORDINARY_INFERENCE_NOTE), ...PROCEDURAL_RULES],
-      sessionDefaults: SESSION_DEFAULTS,
-      snapshot: true,
-    };
-  }
+  const snapshot = holdsSnapshot(members);
   return {
-    config: neutralConfig(seatCount, workspace),
-    rules: neutralRules(seatCount, voteRules),
-    sessionDefaults: NEUTRAL_SESSION_DEFAULTS,
-    snapshot: false,
+    config: snapshot ? { ...councilConfig, seatCount } : neutralConfig(seatCount, workspace),
+    rules: voteRules ? savedRules(seatCount, voteRules) : inferredRules(seatCount),
+    procedure: voteRules
+      ? { recusal: voteRules.recusal, tieBreak: voteRules.tieBreak }
+      : DEFAULT_PROCEDURE,
+    sessionDefaults: snapshot ? SESSION_DEFAULTS : NEUTRAL_SESSION_DEFAULTS,
+    snapshot,
   };
 }

@@ -59,6 +59,54 @@ export const ArrowLeftIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+export const HelpCircleIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.6 9.3a2.5 2.5 0 0 1 4.8 1c0 1.7-2.4 2.2-2.4 3.7M12 17h.01" />
+  </Icon>
+);
+
+export const SlidersIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M4 7h9m4 0h3M4 17h3m4 0h9" />
+    <circle cx="15" cy="7" r="2" />
+    <circle cx="9" cy="17" r="2" />
+  </Icon>
+);
+
+export const CheckIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Icon>
+);
+
+export const MessageIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M20 15a2 2 0 0 1-2 2H8l-4 3.5V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v9Z" />
+    <path d="M8 9h8M8 12.5h5" />
+  </Icon>
+);
+
+export const ExternalLinkIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M14 4h6v6M20 4l-9 9" />
+    <path d="M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+  </Icon>
+);
+
+export const CalendarIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <rect x="3.5" y="5" width="17" height="15.5" rx="2.5" />
+    <path d="M3.5 10h17M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2" />
+  </Icon>
+);
+
+export const ArrowRightIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M5 12h14m0 0-6-6m6 6-6 6" />
+  </Icon>
+);
+
 export const SearchIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <circle cx="11" cy="11" r="7" />
@@ -202,5 +250,20 @@ export const HistoryIcon = ({ className }: IconProps) => (
 export const MoreVerticalIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M12 5h.01M12 12h.01M12 19h.01" strokeWidth="3" />
+  </Icon>
+);
+
+export const GridIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+  </Icon>
+);
+
+export const ListIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
   </Icon>
 );

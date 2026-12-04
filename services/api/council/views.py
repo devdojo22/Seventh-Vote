@@ -10,9 +10,10 @@ from rest_framework.views import APIView
 from core.permissions import HasWorkspacePermission
 
 from council import review, services, simulation_version  # M4/01: simulation_version
-from council.models import Dossier, DossierArchiveEvent, DossierVersion, ReviewStatusChange
+from council.models import CouncilOfficer, Dossier, DossierArchiveEvent, DossierVersion, ReviewStatusChange
 from council.serializers import (
     CouncilMemberSerializer,  # M4/01
+    CouncilOfficerSerializer,
     DossierArchiveEventSerializer,
     DossierCreateSerializer,
     DossierDetailSerializer,
@@ -245,7 +246,40 @@ class CouncilView(generics.ListAPIView):
 
     permission_classes = [CanViewDossiers]
     serializer_class = CouncilMemberSerializer
-    pagination_class = None
-
     def get_queryset(self):
         return simulation_version.council_versions(self.request.user.workspace_id)
+
+
+# --- Council officers -------------------------------------------------------------------------------------
+
+CanConfigureWorkspace = HasWorkspacePermission.of("configureWorkspace")
+
+
+class CouncilOfficerMixin:
+    """Officer terms in the caller's workspace. Everyone who can view dossiers can read them; only those who can
+    configure the workspace (Principals, platform operators) can change them."""
+
+    serializer_class = CouncilOfficerSerializer
+
+    def get_permissions(self):
+        permission = CanViewDossiers if self.request.method in ("GET", "HEAD", "OPTIONS") else CanConfigureWorkspace
+        return [permission()]
+
+    def get_queryset(self):
+        return CouncilOfficer.objects.filter(workspace_id=self.request.user.workspace_id).select_related("member")
+
+    def get_serializer_context(self):
+        return {**super().get_serializer_context(), "workspace_id": self.request.user.workspace_id}
+
+
+class CouncilOfficerListCreateView(CouncilOfficerMixin, generics.ListCreateAPIView):
+    """GET /api/council-officers: every officer term in the workspace. POST: add one."""
+
+    def perform_create(self, serializer):
+        serializer.save(workspace_id=self.request.user.workspace_id, created_by=self.request.user.user_id)
+
+
+class CouncilOfficerDetailView(CouncilOfficerMixin, generics.RetrieveUpdateDestroyAPIView):
+    """GET / PUT / DELETE /api/council-officers/{id}."""
+
+    http_method_names = ["get", "put", "delete", "head", "options"]

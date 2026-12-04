@@ -4,6 +4,7 @@ import {
   type CouncilMemberDetail,
   type KeyRecord,
 } from '@/features/dossiers/dossier-api';
+import { recordDate } from '@/features/dossiers/dossier-format';
 import { RECORD_OUTCOME_LABELS } from '@/data/dossier-options';
 import { councilProfile, type CouncilProfile, type WorkspaceInfo } from '@/lib/council-profile';
 import type { Member } from '@/types/member';
@@ -29,6 +30,7 @@ export function dossierToMember({ member, basis, version: v }: CouncilMemberDeta
 
   return {
     id: member.slug || member.id,
+    uuid: member.id,
     basis, 
     version_no: v.versionNo,
     name: v.name,
@@ -43,6 +45,7 @@ export function dossierToMember({ member, basis, version: v }: CouncilMemberDeta
         p.topic,
         {
           stance: p.stance,
+          stance_label: p.stanceLabel,
           evidence: p.evidence,
           source_name: p.sourceName,
           source_url: p.sourceUrl,
@@ -54,6 +57,10 @@ export function dossierToMember({ member, basis, version: v }: CouncilMemberDeta
       date: recordDateText(r),
       item: r.title,
       position: r.description || RECORD_OUTCOME_LABELS[r.outcome],
+      date_label: recordDate(r),
+      record_type: r.type,
+      outcome: r.outcome,
+      description: r.description,
       source_name: r.sourceName,
       source_url: r.sourceUrl,
     })),
