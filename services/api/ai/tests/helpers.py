@@ -83,7 +83,12 @@ CLAUDE_ANSWER = {
 def claude_reply(answer=None, stop_reason="end_turn"):
     """What anthropic's messages.create returns: one text block holding the JSON answer."""
     text = json.dumps(CLAUDE_ANSWER if answer is None else answer)
-    return SimpleNamespace(stop_reason=stop_reason, content=[SimpleNamespace(type="text", text=text)])
+    return SimpleNamespace(
+        stop_reason=stop_reason,
+        content=[SimpleNamespace(type="text", text=text)],
+        model="claude-test",
+        usage=SimpleNamespace(input_tokens=1000, output_tokens=500),
+    )
 
 
 def fake_claude(reply=None):
