@@ -12,11 +12,6 @@ export interface CouncilConfig {
   snapshotLabel: string;
   snapshotNote: string;
   rulesOfProcedure: Citation | null;
-  leadershipFallback: {
-    chair: CouncilOfficer;
-    viceChair: CouncilOfficer;
-    chairEmeritus: CouncilOfficer;
-  } | null;
   procedure: {
     oneShotStakes: { title: string; body: string } | null;
     committeeReferralHint: string;

@@ -10,7 +10,6 @@ export interface Evidence {
   unsourcedQuotes?: number;
 }
 
-/** A member with a given amount of evidence; everything else is neutral. */
 export function makeMember(
   id: string,
   { votes = 0, positions = 0, sourcedQuotes = 0, unsourcedQuotes = 0 }: Evidence = {},
@@ -18,6 +17,7 @@ export function makeMember(
 ): Member {
   return {
     id,
+    uuid: `uuid-${id}`,
     name: `Member ${id}`,
     district: `District ${id}`,
     took_office: '2024',
@@ -72,7 +72,7 @@ export function makeMember(
 
 export function makeAnswer(member: Member, stance: StanceLabel): SimulationAnswer {
   return {
-    memberId: '00000000-0000-4000-8000-000000000000',
+    memberId: member.uuid,
     memberName: member.name,
     memberSlug: member.id,
     dossierVersionId: '00000000-0000-4000-8000-000000000001',

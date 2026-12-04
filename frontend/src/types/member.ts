@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import { SIMULATION_BASES } from './dossier'; // M4/01
+import { RECORD_OUTCOMES, RECORD_TYPES, SIMULATION_BASES, STANCE_LABELS } from './dossier'; // M4/01
 
 const source = { source_name: z.string(), source_url: z.string() };
 
 const issuePositionSchema = z.object({
   stance: z.string(),
+  stance_label: z.enum(STANCE_LABELS).nullable().optional(),
   evidence: z.string(),
   ...source,
 });
@@ -14,6 +15,10 @@ const keyVoteSchema = z.object({
   date: z.string(),
   item: z.string(),
   position: z.string(),
+  date_label: z.string().optional(),
+  record_type: z.enum(RECORD_TYPES).optional(),
+  outcome: z.enum(RECORD_OUTCOMES).optional(),
+  description: z.string().optional(),
   ...source,
 });
 
@@ -43,6 +48,7 @@ const twinVoiceSchema = z.object({
 
 export const memberSchema = z.object({
   id: z.string(),
+  uuid: z.string(),
   name: z.string(),
   district: z.string(),
   took_office: z.union([z.string(), z.number()]).transform(String),
