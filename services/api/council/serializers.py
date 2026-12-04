@@ -1,7 +1,9 @@
+from django.db.models import Q
 from rest_framework import serializers
 
 from council import review
 from council.models import (
+    CouncilOfficer,
     DatePrecision,
     Dossier,
     DossierArchiveEvent,
@@ -372,3 +374,56 @@ def version_evidence(version: DossierVersion) -> list[dict]:
             items.append({"kind": kind, **data})
     return items
 
+
+
+MEMBER_CHOICE_ERROR = "Choose an active member of this council."
+
+
+class CouncilOfficerSerializer(serializers.ModelSerializer):
+    """One officer term. The view passes workspace_id in the context; the member must belong to that workspace,
+    and two terms for the same office may not overlap."""
+
+    # Limited to this workspace's active members in get_fields, so a member of another workspace gets the same
+    # answer as an id that doesn't exist: nothing about other workspaces can be learned from the error.
+    memberId = serializers.PrimaryKeyRelatedField(
+        source="member",
+        queryset=Member.objects.none(),
+        error_messages={"does_not_exist": MEMBER_CHOICE_ERROR, "incorrect_type": MEMBER_CHOICE_ERROR},
+    )
+    memberName = serializers.CharField(source="member.name", read_only=True)
+    startDate = serializers.DateField(source="start_date", allow_null=True, required=False)
+    endDate = serializers.DateField(source="end_date", allow_null=True, required=False)
+    sourceLabel = serializers.CharField(source="source_label", max_length=200, allow_blank=True, required=False)
+    sourceUrl = serializers.URLField(source="source_url", max_length=2000, allow_blank=True, required=False)
+
+    class Meta:
+        model = CouncilOfficer
+        fields = ["id", "office", "memberId", "memberName", "title", "startDate", "endDate", "sourceLabel", "sourceUrl"]
+
+    def get_fields(self):
+        fields = super().get_fields()
+        workspace_id = self.context.get("workspace_id")
+        if workspace_id is not None:
+            fields["memberId"].queryset = Member.objects.filter(workspace_id=workspace_id, archived_at__isnull=True)
+        return fields
+
+    def validate(self, data):
+        start = data.get("start_date", getattr(self.instance, "start_date", None))
+        end = data.get("end_date", getattr(self.instance, "end_date", None))
+        office = data.get("office", getattr(self.instance, "office", None))
+        if start and end and end < start:
+            raise serializers.ValidationError({"endDate": "The term can't end before it starts."})
+
+        others = CouncilOfficer.objects.filter(workspace_id=self.context["workspace_id"], office=office)
+        if self.instance is not None:
+            others = others.exclude(pk=self.instance.pk)
+        if end:
+            others = others.filter(Q(start_date__isnull=True) | Q(start_date__lte=end))
+        if start:
+            others = others.filter(Q(end_date__isnull=True) | Q(end_date__gte=start))
+        clash = others.select_related("member").first()
+        if clash:
+            raise serializers.ValidationError(
+                {"startDate": f"{clash.member.name} already holds this office for overlapping dates."}
+            )
+        return data

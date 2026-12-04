@@ -211,3 +211,33 @@ class DossierArchiveEvent(models.Model):
     class Meta:
         db_table = "dossier_archive_events"
         ordering = ["-performed_at"]
+
+
+class CouncilOfficer(models.Model):
+    """One term in a council office (Chair, Vice Chair, Chair Emeritus). The Chamber shows whoever's term
+    covers today. A null start means it isn't recorded; a null end means the term is ongoing."""
+
+    class Office(models.TextChoices):
+        CHAIR = "chair", "Chair"
+        VICE_CHAIR = "viceChair", "Vice Chair"
+        CHAIR_EMERITUS = "chairEmeritus", "Chair Emeritus"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    workspace_id = models.UUIDField(db_index=True)
+    office = models.CharField(max_length=20, choices=Office.choices)
+    member = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="officer_terms")
+    title = models.CharField(max_length=60)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    source_label = models.CharField(max_length=200, blank=True)
+    source_url = models.URLField(max_length=2000, blank=True)
+    created_by = models.UUIDField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "council_officers"
+        ordering = ["office", "-start_date"]
+
+    def __str__(self):
+        return f"{self.get_office_display()}: {self.member}"
