@@ -2,7 +2,36 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { makeMember } from '@/test/factories';
 import { memberSchema } from '@/types/member';
-import { recordDepth } from './members';
+import { primaryRole, recordDepth } from './members';
+
+describe('primaryRole', () => {
+  const withRoles = (leadership_role: string, committees: Record<string, string>) =>
+    makeMember('a', {}, { leadership_role, committees });
+
+  it('uses the leadership role when the member holds one', () => {
+    expect(primaryRole(withRoles('Chairwoman', { Budget: 'Chair' }))).toBe('Chairwoman');
+  });
+
+  it('falls back to a committee the member currently chairs', () => {
+    expect(primaryRole(withRoles('None', { Budget: 'Member', Housing: 'Chair (2026)' }))).toBe(
+      'Chair (2026) · Housing',
+    );
+  });
+
+  it('skips committee chairs the member no longer holds', () => {
+    const member = withRoles('none (committee chair only)', {
+      'Economic Development': 'Former Committee Chair (2024-2025)',
+      Housing: 'Vice Chair',
+    });
+    expect(primaryRole(member)).toBe('Vice Chair · Housing');
+  });
+
+  it('says "Council member" when no current chair role is left', () => {
+    expect(primaryRole(withRoles('None', { Budget: 'Past Chair', Parks: 'Chair-elect' }))).toBe(
+      'Council member',
+    );
+  });
+});
 
 describe('recordDepth', () => {
   it('scores votes, issue positions (double) and sourced quotes', () => {
@@ -66,7 +95,7 @@ describe('recordDepth', () => {
     );
     const raw = JSON.parse(readFileSync(file, 'utf8')) as unknown[];
     const members = raw.map((m) =>
-      memberSchema.parse({ ...(m as object), basis: 'approved', version_no: 1 }),
+      memberSchema.parse({ ...(m as object), uuid: '', basis: 'approved', version_no: 1 }),
     );
     const depth = Object.fromEntries(members.map((m) => [m.id, recordDepth(m)]));
 

@@ -21,11 +21,6 @@ export const councilConfig: Omit<CouncilConfig, 'seatCount'> = {
     url: 'https://memphistn.gov/wp-content/uploads/2025/09/Council-Rules-of-Procedure-092025.pdf',
     label: 'Council Rules of Procedure (through Sep. 9, 2025)',
   },
-  leadershipFallback: {
-    chair: { title: 'Chairwoman', name: 'Jana Swearengen-Washington' },
-    viceChair: { title: 'Vice Chairman', name: 'Chase Carlisle' },
-    chairEmeritus: { title: 'Chair Emeritus', name: 'JB Smiley, Jr.' },
-  },
   procedure: {
     oneShotStakes: {
       title: 'One-shot stakes · Rule 39b',

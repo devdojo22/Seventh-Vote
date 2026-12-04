@@ -18,6 +18,7 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { CONTROL_CLASS, Field } from '@/components/ui/Field';
 import { CloseIcon, PlusIcon } from '@/components/ui/icons';
 import { Loader } from '@/components/ui/Loader';
+import { CouncilLeadershipSection } from '@/features/leadership/CouncilLeadershipSection';
 import { describedBy } from '@/lib/aria';
 import { useAppStore } from '@/stores/app-store';
 import { SMALL_BUTTON_CLASS } from '../dossiers/link-classes';
@@ -494,6 +495,7 @@ export function WorkspaceSettingsPage() {
               onSaved={(settings) => setLoaded({ state: 'ready', settings })}
             />
           )}
+          <CouncilLeadershipSection canConfigure={loaded.settings.canConfigure} />
         </>
       )}
     </section>
