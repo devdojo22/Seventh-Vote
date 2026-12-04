@@ -1,88 +1,96 @@
 import { create } from 'zustand';
+import { toSessionAnalysis } from '@/features/session/session-analysis';
 import { sessionAgenda } from '@/features/session/session-agenda';
-import {
-  answerMemberId,
-  runSimulation,
-  type MemberSlugs,
-  type SimulationAnswer,
-} from '@/features/simulation/simulation-api';
+import { toSessionComparison } from '@/features/session/session-comparison';
+import { answerMemberId, compareSession, runSession } from '@/features/simulation/simulation-api';
 import {
   latestRequest,
   simulationErrorStatus,
   type SimulationErrorStatus,
 } from '@/features/simulation/simulation-request';
 import { ResponseContractError } from '@/lib/api/http';
-import { presentMemberIds } from '@/lib/simulation/member-rows';
+import { participationOf, presentMemberIds } from '@/lib/simulation/member-rows';
 import { ruleOrOrdinary } from '@/lib/simulation/thresholds';
-import type { Member } from '@/types/member';
-import type { ActionRule, SessionInput, VoteProcedure } from '@/types/simulation';
+import type {
+  ActualVote,
+  SessionAnalysis,
+  SessionComparison,
+  SessionInput,
+} from '@/types/simulation';
 import { useCouncilStore } from './council-store';
 
 export type SessionStatus =
   { state: 'idle' } | { state: 'loading'; memberCount: number } | SimulationErrorStatus;
+
+export type ComparisonStatus = { state: 'idle' } | { state: 'loading' } | SimulationErrorStatus;
+
 export interface SessionResult {
+  runId: string;
   input: SessionInput;
-  members: Member[];
-  answers: SimulationAnswer[];
-  rule: ActionRule;
-  seatCount: number;
-  procedure: VoteProcedure;
+  analysis: SessionAnalysis;
 }
 
-const IDLE: SessionStatus = { state: 'idle' };
+const IDLE = { state: 'idle' } as const;
 
 interface SessionState {
   input: SessionInput | null;
   result: SessionResult | null;
   completedRuns: number;
   status: SessionStatus;
+  comparison: SessionComparison | null;
+  comparisonStatus: ComparisonStatus;
   run: (input: SessionInput) => Promise<void>;
   retry: () => Promise<void>;
   cancel: () => void;
   reset: () => void;
+  compare: (votes: Readonly<Record<string, ActualVote>>) => Promise<void>;
+  clearComparison: () => void;
 }
 
 const simulations = latestRequest();
+const comparisons = latestRequest();
 
 export const useSessionStore = create<SessionState>()((set, get) => ({
   input: null,
   result: null,
   completedRuns: 0,
   status: IDLE,
+  comparison: null,
+  comparisonStatus: IDLE,
   run: async (input) => {
-    const { members, rules, procedure, config } = useCouncilStore.getState();
+    const { members, rules } = useCouncilStore.getState();
     const rule = ruleOrOrdinary(rules, input.actionType);
-    const ruledBy = { rule, seatCount: config.seatCount, procedure };
-    const [first, ...rest] = presentMemberIds(members, input.attendance);
-
-    simulations.abort();
-    set({ input });
-    if (first === undefined) {
-      set((s) => ({
-        result: { input, members, answers: [], ...ruledBy },
-        status: IDLE,
-        completedRuns: s.completedRuns + 1,
-      }));
-      return;
+    const present = presentMemberIds(members, input.attendance);
+    const attendance: Record<string, 'absent' | 'recused'> = {};
+    for (const member of members) {
+      const participation = participationOf(member.id, input.attendance);
+      if (participation !== 'present') attendance[member.id] = participation;
     }
 
-    const ids: MemberSlugs = [first, ...rest];
-    set({ status: { state: 'loading', memberCount: ids.length } });
+    simulations.abort();
+    set({ input, status: { state: 'loading', memberCount: present.length } });
     await simulations.run(
       async (signal) => {
-        const run = await runSimulation(sessionAgenda(input, rule), ids, { signal });
+        const run = await runSession(
+          sessionAgenda(input, rule),
+          { present, attendance, actionRule: rule.id },
+          { signal },
+        );
         const answered = new Set(run.answers.map(answerMemberId));
-        if (!ids.every((id) => answered.has(id))) {
+        if (!present.every((id) => answered.has(id))) {
           throw new ResponseContractError('The run is missing an answer for a present member');
         }
-        return run.answers;
+        return { runId: run.id, analysis: toSessionAnalysis(run, members, rules) };
       },
       {
-        onDone: (answers) => {
+        onDone: ({ runId, analysis }) => {
+          comparisons.abort();
           set((s) => ({
-            result: { input, members, answers, ...ruledBy },
+            result: { runId, input: { ...input, actionType: rule.id }, analysis },
             status: IDLE,
             completedRuns: s.completedRuns + 1,
+            comparison: null,
+            comparisonStatus: IDLE,
           }));
         },
         onError: (error) => {
@@ -101,6 +109,29 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   },
   reset: () => {
     simulations.abort();
-    set({ input: null, result: null, status: IDLE });
+    comparisons.abort();
+    set({ input: null, result: null, status: IDLE, comparison: null, comparisonStatus: IDLE });
+  },
+  compare: async (votes) => {
+    const { result } = get();
+    if (!result) return;
+    set({ comparisonStatus: { state: 'loading' } });
+    await comparisons.run(
+      async (signal) =>
+        toSessionComparison(await compareSession(result.runId, votes, { signal }), result.analysis),
+      {
+        onDone: (comparison) => {
+          if (get().result?.runId !== result.runId) return;
+          set({ comparison, comparisonStatus: IDLE });
+        },
+        onError: (error) => {
+          set({ comparisonStatus: simulationErrorStatus(error) });
+        },
+      },
+    );
+  },
+  clearComparison: () => {
+    comparisons.abort();
+    set({ comparison: null, comparisonStatus: IDLE });
   },
 }));

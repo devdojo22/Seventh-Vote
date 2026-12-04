@@ -1,10 +1,8 @@
 import { plural } from '@/lib/plural';
-import type { ActionRule, Direction, Threshold, VoteProcedure } from '@/types/simulation';
+import type { ActionRule, Threshold, VoteProcedure } from '@/types/simulation';
 
-/** The procedure every workspace had before vote rules were saved (the auth service's column defaults). */
 export const DEFAULT_PROCEDURE: VoteProcedure = { recusal: 'excluded', tieBreak: 'fails' };
 
-/** At least numerator/denominator of `count`, never less than 1. */
 export function fractionOf(count: number, numerator: number, denominator: number): number {
   return Math.max(1, Math.ceil((count * numerator) / denominator));
 }
@@ -70,11 +68,6 @@ export function thresholdFor(
     reachable: presentCount > 0 && needed <= presentCount,
     label: denominator > 0 ? `${needed} of ${denominator} present` : 'No members present',
   };
-}
-
-export function goalTarget(threshold: Threshold, direction: Direction): number {
-  if (threshold.basis === 'consent' || direction === 'support') return threshold.needed;
-  return Math.max(1, threshold.denominator - threshold.needed + 1);
 }
 
 export function unreachableReason(threshold: Threshold, votingCount: number): string {

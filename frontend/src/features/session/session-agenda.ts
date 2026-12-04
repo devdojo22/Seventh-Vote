@@ -7,6 +7,7 @@ export function sessionAgenda(input: SessionInput, rule: ActionRule): Simulation
     title: input.title,
     description: input.desc,
     category: CATEGORY_LABELS[input.category],
+    categoryId: input.category,
     ask: input.ask,
     context: {
       actionType: rule.label,

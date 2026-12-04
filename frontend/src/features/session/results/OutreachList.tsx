@@ -3,7 +3,7 @@ import { BulletList } from '@/components/ui/BulletList';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SectionHeading } from '@/components/ui/SectionHeading';
 import { NOTHING_IN_EVIDENCE } from '@/features/simulation/simulation-text';
-import { movability } from '@/lib/simulation/pivotal';
+import { movabilityOf } from '@/features/session/session-analysis';
 import { outreachNote } from '@/lib/simulation/session-summary';
 import type { SessionAnalysis } from '@/types/simulation';
 import { EvidenceTrace } from './EvidenceTrace';
@@ -11,7 +11,7 @@ import { EvidenceTrace } from './EvidenceTrace';
 const SUBHEADING_CLASS = 'mb-2.5 text-[11px] font-bold tracking-[0.12em] text-navy/80 uppercase';
 
 export function OutreachList({ analysis }: { analysis: SessionAnalysis }) {
-  const { lobby, direction } = analysis;
+  const { lobby } = analysis;
 
   return (
     <div className="space-y-4">
@@ -26,7 +26,7 @@ export function OutreachList({ analysis }: { analysis: SessionAnalysis }) {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <span className="block text-[11px] font-bold tracking-[0.12em] text-gold uppercase">
-                    Approach {i + 1} · Priority {movability(row, direction)}
+                    Approach {i + 1} · Priority {movabilityOf(analysis, row)}
                   </span>
                   <h3 className="mt-1.5 font-display text-xl leading-tight font-bold text-navy">
                     {row.member.name}

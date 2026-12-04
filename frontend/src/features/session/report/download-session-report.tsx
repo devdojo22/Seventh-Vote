@@ -1,11 +1,11 @@
-import { Font, pdf } from '@react-pdf/renderer';
+import { pdf } from '@react-pdf/renderer';
 import { downloadBlob } from '@/lib/download';
+import { registerPdfFonts } from './pdf-fonts';
 import { SessionReportPdf } from './SessionReportPdf';
 import { reportFileName, type SessionReport } from './session-report';
 
-Font.registerHyphenationCallback((word) => [word]);
-
 export function renderSessionReport(report: SessionReport): Promise<Blob> {
+  registerPdfFonts();
   return pdf(<SessionReportPdf report={report} />).toBlob();
 }
 

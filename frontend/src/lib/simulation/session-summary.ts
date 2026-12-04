@@ -2,7 +2,6 @@ import { plural } from '@/lib/plural';
 import type { SessionAnalysis } from '@/types/simulation';
 import { unreachableReason } from './thresholds';
 
-
 const DIRECTION_COPY = {
   support: {
     leaning: 'leaning yes',
@@ -21,7 +20,10 @@ const DIRECTION_COPY = {
 } as const;
 
 export function outcomeHeadline(analysis: SessionAnalysis): string {
-  const { outcome, direction, threshold, evidenceGap, voting } = analysis;
+  const { outcome, direction, threshold, evidenceGap, voting, quorum } = analysis;
+  if (outcome === 'no_quorum' && quorum) {
+    return `No quorum: ${String(quorum.present)} of ${String(quorum.required)} members needed are present`;
+  }
   if (outcome === 'unreachable') return unreachableReason(threshold, voting.length);
   if (evidenceGap.decisive) return 'Too close to call: not enough evidence';
   return outcome === 'met' ? DIRECTION_COPY[direction].met : DIRECTION_COPY[direction].short;
@@ -39,6 +41,62 @@ export function outcomeText(analysis: SessionAnalysis): string {
     ? ` · ${evidenceGap.members.length} undecided with no direct evidence`
     : '';
   return `${gap}${unplaced} · ${breakdown.solid} ${copy.solid} · ${breakdown.persuadable} persuadable · ${breakdown.counter} ${copy.counter}`;
+}
+
+export type OutcomeTone = 'met' | 'short' | 'neutral';
+
+export interface ProjectedOutcome {
+  tone: OutcomeTone;
+  headline: string;
+  count: string;
+  gap: string;
+  ring: { value: number; max: number; target: number } | null;
+}
+
+const OUTCOME_SIDE = {
+  support: { lean: 'lean yes', needed: 'needed', met: 'On track to pass' },
+  oppose: { lean: 'lean to block', needed: 'to block', met: 'On track to block' },
+} as const;
+
+export function projectedOutcome(analysis: SessionAnalysis): ProjectedOutcome {
+  const { outcome, direction, goalCount, target, threshold, quorum, evidenceGap } = analysis;
+  if (outcome === 'consent' || threshold.basis === 'consent') {
+    return {
+      tone: 'neutral',
+      headline: 'Consent item',
+      count: 'Any 1 member may pull it',
+      gap: 'from consent for normal handling',
+      ring: null,
+    };
+  }
+  const side = OUTCOME_SIDE[direction];
+  const margin = Math.abs(goalCount - target);
+  const votes = `${String(margin)} vote${plural(margin)}`;
+  const headline =
+    outcome === 'no_quorum'
+      ? 'No quorum'
+      : outcome === 'unreachable'
+        ? 'Out of reach'
+        : evidenceGap.decisive
+          ? 'Too close to call'
+          : outcome === 'met'
+            ? side.met
+            : 'Falls short';
+  const gap =
+    outcome === 'no_quorum' && quorum
+      ? `${String(quorum.present)} of ${String(quorum.required)} present for quorum`
+      : goalCount >= target
+        ? margin === 0
+          ? 'Exactly at the threshold'
+          : `${votes} to spare`
+        : `${votes} short`;
+  return {
+    tone: outcome === 'met' && !evidenceGap.decisive ? 'met' : 'short',
+    headline,
+    count: `${String(goalCount)} ${side.lean} · ${String(target)} ${side.needed}`,
+    gap,
+    ring: { value: goalCount, max: threshold.denominator, target },
+  };
 }
 
 export function evidenceGapNote(analysis: SessionAnalysis): { title: string; body: string } | null {
@@ -148,6 +206,18 @@ export function pivotalCopy(analysis: SessionAnalysis): {
     goal,
     action,
   };
+}
+
+export function pivotalFootnote(analysis: SessionAnalysis): string {
+  const { goal } = pivotalCopy(analysis);
+  const side = analysis.direction === 'oppose' ? 'opposition' : 'support';
+  const excluded =
+    analysis.pivot.mode === 'hold'
+      ? ` Members outside the projected ${side} aren’t listed: any one of them switching adds a cushion but doesn’t change the outcome.`
+      : analysis.pivot.mode === 'reach'
+        ? ` Members already counted toward the ${side} aren’t listed: only members who can become the deciding vote appear here.`
+        : '';
+  return `Pivotality is 1 only when changing this member’s projected side alone crosses the ${goal}. Movability is higher for undecided or leaning stances, thinner or lower-confidence records, and a cooperative mayor relationship; it is a prioritization aid, not a probability.${excluded}`;
 }
 
 export function outreachNote(analysis: SessionAnalysis): string {

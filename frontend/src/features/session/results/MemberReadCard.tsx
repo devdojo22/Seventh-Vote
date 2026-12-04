@@ -5,9 +5,10 @@ import { Badge } from '@/components/ui/Badge';
 import { BulletList } from '@/components/ui/BulletList';
 import { ChevronDownIcon } from '@/components/ui/icons';
 import { UnreviewedBadge } from '@/features/dossiers/DossierBadges'; // M4/01
+import { SimulationChecks } from '@/features/simulation/SimulationChecks';
 import { NOT_A_QUOTE, NOTHING_IN_EVIDENCE } from '@/features/simulation/simulation-text';
-import { hasNoDirectEvidence } from '@/lib/simulation/member-rows';
-import type { MemberRow } from '@/types/simulation';
+import type { MemberComparison, MemberRow } from '@/types/simulation';
+import { ACTUAL_VOTE_LABELS, RESULT_BADGE_CLASSES, RESULT_LABELS } from '../session-comparison';
 import { EvidenceTrace } from './EvidenceTrace';
 
 function participationLabel(row: MemberRow): string {
@@ -28,7 +29,15 @@ function DetailBlock({ title, children }: { title: string; children: ReactNode }
   );
 }
 
-export function MemberReadCard({ row }: { row: MemberRow }) {
+export function MemberReadCard({
+  row,
+  noDirectEvidence,
+  comparison,
+}: {
+  row: MemberRow;
+  noDirectEvidence: boolean;
+  comparison?: MemberComparison;
+}) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
 
@@ -74,13 +83,17 @@ export function MemberReadCard({ row }: { row: MemberRow }) {
             >
               {participationLabel(row)}
             </Badge>
-            {row.participation === 'present' && hasNoDirectEvidence(row) && (
+            {noDirectEvidence && (
               <Badge className="border border-gold/40 bg-amber-bg text-amber">
                 No direct evidence
               </Badge>
             )}
-            {/* M4/01 */}
             {row.member.basis === 'unreviewed' && <UnreviewedBadge />}
+            {comparison && (
+              <Badge className={RESULT_BADGE_CLASSES[comparison.result]}>
+                Actual: {ACTUAL_VOTE_LABELS[comparison.actual]} · {RESULT_LABELS[comparison.result]}
+              </Badge>
+            )}
           </span>
 
           <span className="col-span-2 line-clamp-2 text-[13px] font-normal text-muted italic lg:col-span-1 lg:line-clamp-1">
@@ -100,6 +113,7 @@ export function MemberReadCard({ row }: { row: MemberRow }) {
         <div id={panelId} className="animate-fade-in space-y-3.5 border-t border-line2 p-4 sm:p-5">
           {row.answer ? (
             <>
+              <SimulationChecks checks={row.answer.checks} />
               <div className="grid grid-cols-1 gap-3.5 text-[13px] leading-relaxed text-ink/85 sm:grid-cols-2 xl:grid-cols-4">
                 <DetailBlock title="In their voice">
                   <p className="text-ink/85">{row.answer.answer}</p>

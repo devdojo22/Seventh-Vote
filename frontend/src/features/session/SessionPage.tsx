@@ -2,12 +2,9 @@ import { useEffect, useMemo, useRef } from 'react';
 import { HeaderStat, PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Callout } from '@/components/ui/Callout';
-import { CheckCircleIcon } from '@/components/ui/icons';
 import { Loader } from '@/components/ui/Loader';
 import { STANCES } from '@/data/stances';
 import { LoadError } from '@/features/dossiers/DossierStates';
-import { analyzeSession } from '@/lib/simulation/analyze-session';
-import { buildRows } from '@/lib/simulation/member-rows';
 import { ruleOrOrdinary } from '@/lib/simulation/thresholds';
 import { useCouncilStore } from '@/stores/council-store';
 import { useSessionStore } from '@/stores/session-store';
@@ -34,19 +31,7 @@ export function SessionPage() {
     () => input && { ...input, actionType: ruleOrOrdinary(rules, input.actionType).id },
     [input, rules],
   );
-  const session = useMemo(() => {
-    if (!result) return null;
-    const { rule, seatCount, procedure } = result;
-    const resultInput = { ...result.input, actionType: rule.id };
-    const analysis = analyzeSession({
-      rows: buildRows(result.members, resultInput.attendance, result.answers),
-      input: resultInput,
-      rule,
-      seatCount,
-      procedure,
-    });
-    return { input: resultInput, analysis };
-  }, [result]);
+  const session = result;
 
   const resultsRef = useRef<HTMLDivElement>(null);
   const shownRuns = useRef(completedRuns);
@@ -95,19 +80,9 @@ export function SessionPage() {
         ))}
 
       {session && !loading && (
-        <>
-          <div
-            role="status"
-            aria-live="polite"
-            className="flex items-center gap-2.5 rounded-xl border border-pine/25 bg-pine-bg px-4 py-3 text-sm font-semibold text-pine"
-          >
-            <CheckCircleIcon className="size-5 shrink-0" />
-            Session complete — {session.analysis.voting.length} member reads generated below.
-          </div>
-          <div ref={resultsRef} key={completedRuns} className="animate-fade-in scroll-mt-20">
-            <SessionResults analysis={session.analysis} input={session.input} />
-          </div>
-        </>
+        <div ref={resultsRef} key={completedRuns} className="animate-fade-in scroll-mt-20">
+          <SessionResults analysis={session.analysis} input={session.input} />
+        </div>
       )}
     </section>
   );

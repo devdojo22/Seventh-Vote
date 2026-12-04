@@ -1,8 +1,10 @@
 import { StyleSheet } from '@react-pdf/renderer';
 import { STANCE_LABELS, type StanceLabel } from '@/types/simulation';
+import { FONT_FAMILY } from './pdf-fonts';
 
 export const COLORS = {
   navy: '#0d2438',
+  navy2: '#17344d',
   ink: '#142332',
   muted: '#5a6b7a',
   paper: '#f4f6f8',
@@ -10,6 +12,7 @@ export const COLORS = {
   line2: '#edf1f4',
   gold: '#c89b3c',
   gold2: '#f0dfb3',
+  goldTint: '#f6ecd3',
   pine: '#23725a',
   pineBg: '#e7f2ed',
   brick: '#a2473d',
@@ -17,13 +20,22 @@ export const COLORS = {
   amber: '#7a5419',
   amberBg: '#fbf3e2',
   steel: '#346785',
+  steelBg: '#e9f1f6',
   white: '#ffffff',
+  goldBorder: '#ecd8ae',
+  pineBorder: '#c8dcd5',
+  navySoft: '#3d5060',
+  paperSoft: '#f9fafb',
+  amberBorder: '#e4d6c0',
 } as const;
 
-export const STANCE_COLORS: Record<StanceLabel, { bg: string; text: string; bar: string }> = {
+export const STANCE_COLORS: Record<
+  StanceLabel,
+  { bg: string; text: string; bar: string; border?: string }
+> = {
   'Strong Oppose': { bg: COLORS.brick, text: COLORS.white, bar: COLORS.brick },
   'Lean Oppose': { bg: COLORS.brickBg, text: COLORS.brick, bar: '#d0a39e' },
-  Undecided: { bg: COLORS.paper, text: COLORS.navy, bar: '#9ab3c2' },
+  Undecided: { bg: COLORS.paper, text: '#566572', bar: '#9ab3c2', border: COLORS.line },
   'Lean Support': { bg: COLORS.pineBg, text: COLORS.pine, bar: '#91b9ad' },
   'Strong Support': { bg: COLORS.pine, text: COLORS.white, bar: COLORS.pine },
 };
@@ -36,274 +48,143 @@ export function isStanceLabel(value: string): value is StanceLabel {
 const REPLACEMENTS: Record<string, string> = {
   '→': '->',
   '←': '<-',
-  '↑': '^',
-  '↓': 'v',
   '≥': '>=',
   '≤': '<=',
   '≈': '~',
   '≠': '!=',
   '−': '-',
-  '✓': 'v',
-  '✔': 'v',
-  '✗': 'x',
   ' ': ' ',
   ' ': ' ',
   '​': '',
 };
-const WIN_ANSI_EXTRAS = new Set('€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ');
-
-function encodable(char: string): boolean {
-  const code = char.codePointAt(0) ?? 0;
-  return (
-    char === '\n' ||
-    (code >= 0x20 && code <= 0x7e) ||
-    (code >= 0xa0 && code <= 0xff) ||
-    WIN_ANSI_EXTRAS.has(char)
-  );
-}
 
 export function pdfText(text: string): string {
   return Array.from(text.normalize('NFC'), (char) => {
-    if (encodable(char)) return char;
-    return REPLACEMENTS[char] ?? '?';
+    const code = char.codePointAt(0) ?? 0;
+    if (char === '\n' || (code >= 0x20 && code <= 0xff) || (code >= 0x2010 && code <= 0x2027)) {
+      return REPLACEMENTS[char] ?? char;
+    }
+    return REPLACEMENTS[char] ?? '';
   }).join('');
 }
 
-export const FONT = { regular: 'Helvetica', bold: 'Helvetica-Bold', italic: 'Helvetica-Oblique' };
+export const FONT = FONT_FAMILY;
 
-const BASE_FONT_SIZE = 9.5;
+
+export const SIZE = {
+  eyebrow: 6.5, // text-[11px] uppercase
+  small: 7, // text-xs
+  body: 7.6, // text-[13px]
+  bodyLg: 8.2, // text-sm
+  name: 8.8, // text-[15px] font-bold
+  heading: 10, // text-[17px]
+  title: 11.5, // text-xl
+  titleLg: 12.5, // text-[22px]
+  section: 13, // SectionHeading text-2xl
+  figure: 15, // text-3xl
+  hero: 18, // text-[32px]
+} as const;
+
 const BASE_LINE_HEIGHT = 1.4;
 
 export function absoluteLineHeight(style: { fontSize?: unknown; lineHeight?: unknown }): string {
-  const fontSize = typeof style.fontSize === 'number' ? style.fontSize : BASE_FONT_SIZE;
+  const fontSize = typeof style.fontSize === 'number' ? style.fontSize : SIZE.body;
   const multiplier = typeof style.lineHeight === 'number' ? style.lineHeight : BASE_LINE_HEIGHT;
   return `${(fontSize * multiplier).toFixed(2)}pt`;
 }
+
+const RADIUS = { panel: 11, card: 9, box: 7, chip: 5 } as const;
 
 const CARD = {
   backgroundColor: COLORS.white,
   borderWidth: 0.75,
   borderColor: COLORS.line,
-  borderRadius: 10,
-};
-
-const EYEBROW = {
-  fontFamily: FONT.bold,
-  fontSize: 7,
-  letterSpacing: 1.4,
-  textTransform: 'uppercase' as const,
-  color: COLORS.gold,
-};
-
-const PILL = {
-  lineHeight: 1,
-  borderRadius: 9,
-  paddingVertical: 3.5,
-  paddingHorizontal: 7,
-  fontSize: 7.5,
+  borderRadius: RADIUS.card,
 };
 
 export const styles = StyleSheet.create({
   page: {
-    paddingTop: 36,
-    paddingBottom: 58,
-    paddingHorizontal: 40,
-    fontFamily: FONT.regular,
-    fontSize: BASE_FONT_SIZE,
+    paddingTop: 34,
+    paddingBottom: 54,
+    paddingHorizontal: 36,
+    fontFamily: FONT.sans,
+    fontSize: SIZE.body,
     color: COLORS.ink,
     backgroundColor: COLORS.paper,
   },
   footer: {
     position: 'absolute',
-    bottom: 24,
-    left: 40,
-    right: 40,
+    bottom: 22,
+    left: 36,
+    right: 36,
     flexDirection: 'row',
     justifyContent: 'space-between',
     borderTopWidth: 0.75,
     borderTopColor: COLORS.line,
-    paddingTop: 8,
-    fontSize: 7.5,
+    paddingTop: 7,
+    fontSize: 6.5,
     color: COLORS.muted,
   },
 
-  header: { ...CARD, padding: 20, flexDirection: 'row', gap: 18, alignItems: 'center' },
-  eyebrow: EYEBROW,
-  headerTitle: {
-    fontFamily: FONT.bold,
-    fontSize: 18,
-    lineHeight: 1.25,
-    color: COLORS.navy,
-    marginTop: 6,
-  },
-  headerMeta: { fontSize: 8.5, color: COLORS.muted, marginTop: 6 },
-  headerStamp: { fontSize: 7.5, color: COLORS.muted, marginTop: 8 },
-  figureBox: {
-    backgroundColor: COLORS.navy,
-    borderRadius: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    width: 136,
-    alignItems: 'center',
-  },
-  figure: { fontFamily: FONT.bold, fontSize: 25, color: '#f2c46b', lineHeight: 1.1 },
-  figureCaption: {
-    fontFamily: FONT.bold,
-    fontSize: 6.5,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: COLORS.white,
-    textAlign: 'center',
-    marginTop: 6,
-  },
-
-  section: { marginTop: 20 },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    marginBottom: 9,
-  },
-  sectionTitle: { fontFamily: FONT.bold, fontSize: 14, color: COLORS.navy },
-  sectionNote: { fontSize: 7.5, color: COLORS.muted },
-
-  row: { flexDirection: 'row', gap: 10 },
   card: { ...CARD, padding: 16 },
-  panel: {
-    backgroundColor: COLORS.paper,
-    borderRadius: 8,
-    paddingVertical: 9,
-    paddingHorizontal: 10,
-  },
-  small: { fontSize: 7.5, color: COLORS.muted },
-  body: { fontSize: 8.5, color: COLORS.ink },
-  strong: { fontFamily: FONT.bold, color: COLORS.navy },
-  label: {
-    fontFamily: FONT.bold,
-    fontSize: 6.5,
-    letterSpacing: 1,
+  panel: { ...CARD, borderRadius: RADIUS.panel },
+  box: { borderWidth: 0.75, borderColor: COLORS.line, borderRadius: RADIUS.box },
+  paperBox: { backgroundColor: COLORS.paper, borderRadius: RADIUS.box },
+
+  eyebrow: {
+    fontFamily: FONT.sans,
+    fontWeight: 700,
+    fontSize: SIZE.eyebrow,
+    letterSpacing: 1.1,
     textTransform: 'uppercase',
-    color: COLORS.muted,
-    marginBottom: 3,
+    color: COLORS.gold,
   },
-  columnTitle: {
-    fontFamily: FONT.bold,
-    fontSize: 6.5,
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: COLORS.navy,
-    marginBottom: 6,
-  },
-
-  notice: {
-    flex: 1,
-    flexDirection: 'row',
-    gap: 7,
-    backgroundColor: COLORS.amberBg,
-    borderWidth: 0.75,
-    borderColor: '#ecd6a4',
-    borderRadius: 10,
-    padding: 11,
-  },
-  noticeTitle: { fontFamily: FONT.bold, fontSize: 8, color: COLORS.amber },
-  noticeBody: { fontSize: 8, color: COLORS.amber, marginTop: 2 },
-
-  pill: { ...PILL, fontFamily: FONT.bold },
-  tag: {
-    ...PILL,
-    backgroundColor: COLORS.paper,
-    color: COLORS.muted,
-    borderWidth: 0.5,
-    borderColor: COLORS.line,
-  },
-  confidence: {
-    ...PILL,
-    backgroundColor: COLORS.white,
-    color: COLORS.navy,
-    borderWidth: 0.75,
-    borderColor: COLORS.line,
-  },
-  unreviewed: {
-    ...PILL,
-    fontFamily: FONT.bold,
-    backgroundColor: COLORS.amberBg,
-    color: COLORS.amber,
-    borderWidth: 0.5,
-    borderColor: '#e6cf98',
-  },
-
-  avatar: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: COLORS.navy,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { fontFamily: FONT.bold, fontSize: 8, color: COLORS.white, lineHeight: 1 },
-  stepBadge: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    backgroundColor: COLORS.navy,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  listItem: { flexDirection: 'row', gap: 5, marginBottom: 4 },
-  bullet: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: COLORS.gold, marginTop: 4 },
-  /** E1, E2… evidence labels: small navy squares, as on the Prep brief. */
-  evidenceLabel: {
-    width: 16,
-    height: 13,
-    borderRadius: 3,
-    backgroundColor: COLORS.navy,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  evidenceLabelText: { fontFamily: FONT.bold, fontSize: 6.5, color: COLORS.white, lineHeight: 1 },
-  link: { color: COLORS.steel, textDecoration: 'underline' },
-
-  avoid: {
-    fontSize: 8,
-    color: COLORS.brick,
-    backgroundColor: COLORS.brickBg,
-    borderRadius: 8,
-    paddingVertical: 7,
-    paddingHorizontal: 9,
-  },
-  emptyBox: {
-    borderWidth: 0.75,
-    borderStyle: 'dashed',
-    borderColor: COLORS.line,
-    backgroundColor: '#f9fafb',
-    borderRadius: 8,
-    paddingVertical: 14,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-  },
-
-  tableHead: {
-    flexDirection: 'row',
-    backgroundColor: COLORS.paper,
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-  },
-  tableRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    borderTopWidth: 0.5,
-    borderTopColor: COLORS.line2,
-  },
-  th: {
-    fontFamily: FONT.bold,
-    fontSize: 6.5,
+  subheading: {
+    fontFamily: FONT.sans,
+    fontWeight: 700,
+    fontSize: SIZE.eyebrow,
     letterSpacing: 0.8,
     textTransform: 'uppercase',
+    color: COLORS.navySoft,
+    marginBottom: 5,
+  },
+  displayTitle: { fontFamily: FONT.display, fontWeight: 700, fontSize: SIZE.title },
+  muted: { fontSize: SIZE.body, color: COLORS.muted },
+  small: { fontSize: SIZE.small, color: COLORS.muted },
+  strong: { fontWeight: 700, color: COLORS.navy },
+  link: { color: COLORS.steel, textDecoration: 'underline' },
+
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+    marginTop: 20,
+  },
+  sectionTitle: {
+    fontFamily: FONT.display,
+    fontWeight: 700,
+    fontSize: SIZE.section,
+    color: COLORS.navy,
+  },
+  sectionNote: { fontSize: SIZE.small, fontWeight: 600, color: COLORS.muted },
+
+  pill: {
+    fontWeight: 600,
+    fontSize: 6.6,
+    lineHeight: 1,
+    borderRadius: 8,
+    paddingVertical: 3.2,
+    paddingHorizontal: 6.5,
+  },
+  listItem: { flexDirection: 'row', gap: 5, marginBottom: 3.5 },
+  bullet: { width: 3, height: 3, borderRadius: 1.5, backgroundColor: COLORS.gold, marginTop: 3.6 },
+  footnote: {
+    fontSize: SIZE.small,
     color: COLORS.muted,
+    borderTopWidth: 0.75,
+    borderTopColor: COLORS.line2,
+    paddingTop: 9,
+    marginTop: 12,
   },
 });

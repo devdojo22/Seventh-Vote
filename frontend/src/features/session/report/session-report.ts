@@ -1,17 +1,17 @@
 import { CATEGORY_LABELS } from '@/data/agenda';
 import { FISCAL_OPTIONS, IMPACT_OPTIONS, PRIORITY_OPTIONS } from '@/data/form-options';
 import { optionLabel } from '@/lib/options';
-import type { SimulationAnswer } from '@/features/simulation/simulation-api';
-import { UNREVIEWED_EXPLANATION, unreviewedSummary } from '@/lib/members';
-import { movability } from '@/lib/simulation/pivotal';
+import type { SimulationAnswer, SimulationCitation } from '@/features/simulation/simulation-api';
+import { movabilityOf } from '@/features/session/session-analysis';
+import { resultNotices, type ResultNotice } from '@/features/session/results/result-notices';
 import {
-  evidenceGapNote,
   outcomeHeadline,
   outcomeText,
   outreachNote,
   pivotalCopy,
-  thresholdExplanation,
-  thresholdFigure,
+  pivotalFootnote,
+  projectedOutcome,
+  type ProjectedOutcome,
 } from '@/lib/simulation/session-summary';
 import type { CouncilConfig } from '@/types/council';
 import type {
@@ -20,23 +20,28 @@ import type {
   SessionInput,
   StanceLabel,
   TallySegment,
+  WhipGroup,
 } from '@/types/simulation';
+import {
+  showsFlipPath,
+  whipCopy,
+  whipFootnote,
+  whipGroups,
+  whipStats,
+  type WhipStat,
+} from '../whip-summary';
 
 export const REPORT_DISCLAIMER =
   'Hypothesis, not prediction. Each member’s read is simulated by AI from the evidence in their dossier. Verify citations and speak with council members directly.';
 
 const NOT_ENTERED = 'Not entered';
 
-export interface ReportNotice {
-  title: string;
-  body: string;
-}
-
 export interface ReportMember {
   name: string;
   district: string;
   participation: AttendanceStatus;
   unreviewed: boolean;
+  noDirectEvidence: boolean;
   answer: SimulationAnswer | null;
 }
 
@@ -46,6 +51,7 @@ export interface ReportPivotalMember {
   stance: StanceLabel;
   priority: number;
   lever: string | null;
+  movable: boolean;
 }
 
 export interface ReportOutreach {
@@ -54,7 +60,25 @@ export interface ReportOutreach {
   priority: number;
   levers: string[];
   avoid: string | null;
-  citationLabels: string[];
+  citations: SimulationCitation[];
+}
+
+export interface ReportWhip {
+  title: string;
+  desc: string;
+  tone: 'positive' | 'negative';
+  likely: number;
+  target: number;
+  stats: WhipStat[];
+  groups: {
+    key: WhipGroup;
+    label: string;
+    stance: StanceLabel | null;
+    names: string[];
+    countsTowardGoal: boolean;
+  }[];
+  flipPath: { needed: number; members: ReportPivotalMember[] } | null;
+  footnote: string;
 }
 
 export interface SessionReport {
@@ -63,12 +87,17 @@ export interface SessionReport {
   title: string;
   description: string;
   meta: string;
+  tags: string[];
   details: { label: string; value: string }[];
-  figure: { figure: string; caption: string };
+  projected: ProjectedOutcome;
   attendance: { present: number; absent: number; recused: number };
-  outcome: { headline: string; detail: string | null; tone: 'positive' | 'negative' | 'neutral' };
+  outcome: {
+    headline: string;
+    detail: string | null;
+    tone: 'positive' | 'negative' | 'attention' | 'neutral';
+  };
   threshold: { label: string; note: string };
-  notices: ReportNotice[];
+  notices: ResultNotice[];
   consent: boolean;
   tally: TallySegment[];
   pivotal: {
@@ -76,7 +105,9 @@ export interface SessionReport {
     desc: string;
     action: string;
     members: ReportPivotalMember[];
+    footnote: string;
   } | null;
+  whip: ReportWhip | null;
   objectors: { name: string; stance: StanceLabel; concern: string | null }[];
   outreach: { note: string; members: ReportOutreach[] };
   members: ReportMember[];
@@ -100,24 +131,53 @@ function details(input: SessionInput, ruleLabel: string): SessionReport['details
   ];
 }
 
+function whipSection(analysis: SessionAnalysis): ReportWhip {
+  const { whip } = analysis;
+  const { title, desc } = whipCopy(analysis);
+  return {
+    title,
+    desc,
+    tone: whip.status === 'secured' || whip.status === 'likely' ? 'positive' : 'negative',
+    likely: whip.likely,
+    target: whip.target,
+    stats: whipStats(analysis),
+    groups: whipGroups(analysis).map(({ key, label, stance, rows, countsTowardGoal }) => ({
+      key,
+      label,
+      stance,
+      names: rows.map((r) =>
+        r.participation === 'present' ? r.member.name : `${r.member.name} (${r.participation})`,
+      ),
+      countsTowardGoal,
+    })),
+    flipPath: showsFlipPath(analysis)
+      ? {
+          needed: whip.needed,
+          members: whip.flipPath.map((row) => ({
+            name: row.member.name,
+            district: row.member.district,
+            stance: row.stance,
+            priority: movabilityOf(analysis, row),
+            lever: row.answer.levers[0] ?? null,
+            movable: !row.stance.startsWith('Strong'),
+          })),
+        }
+      : null,
+    footnote: whipFootnote(analysis),
+  };
+}
+
 export function buildSessionReport(
   analysis: SessionAnalysis,
   input: SessionInput,
   config: CouncilConfig,
   generatedAt: Date,
 ): SessionReport {
-  const { rows, rule, threshold, outcome, direction } = analysis;
+  const { rows, rule, threshold, outcome } = analysis;
   const consent = outcome === 'consent';
   const count = (status: AttendanceStatus) => rows.filter((r) => r.participation === status).length;
-
-  const unreviewed = unreviewedSummary(rows.map((r) => r.member));
-  const gapNote = evidenceGapNote(analysis);
-  const notices: ReportNotice[] = [
-    ...(gapNote ? [gapNote] : []),
-    { title: threshold.note, body: thresholdExplanation(analysis) },
-    ...(config.procedure.oneShotStakes ? [config.procedure.oneShotStakes] : []),
-    ...(unreviewed ? [{ title: unreviewed, body: UNREVIEWED_EXPLANATION }] : []),
-  ];
+  const present = count('present');
+  const gapIds = new Set(analysis.evidenceGap.members.map((gap) => gap.member.id));
 
   const pivotal = consent
     ? null
@@ -133,7 +193,9 @@ export function buildSessionReport(
             stance: row.stance,
             priority,
             lever: row.answer.levers[0] ?? null,
+            movable: !row.stance.startsWith('Strong'),
           })),
+          footnote: pivotalFootnote(analysis),
         };
       })();
 
@@ -143,25 +205,35 @@ export function buildSessionReport(
     title: input.title,
     description: input.desc,
     meta: `${CATEGORY_LABELS[input.category]} · ${rule.label} · ${input.ask}`,
+    tags: [
+      `Committee: ${input.committee || NOT_ENTERED}`,
+      `Chair: ${input.committeeChair || 'Chair not entered'}`,
+      `${String(present)} present · ${String(rows.length - present)} not voting`,
+    ],
     details: details(input, rule.label),
-    figure: thresholdFigure(analysis),
-    attendance: { present: count('present'), absent: count('absent'), recused: count('recused') },
+    projected: projectedOutcome(analysis),
+    attendance: { present, absent: count('absent'), recused: count('recused') },
     outcome: consent
       ? { headline: 'Consent item', detail: config.procedure.consentNote, tone: 'neutral' }
       : {
           headline: outcomeHeadline(analysis),
-          detail: outcome === 'unreachable' ? null : outcomeText(analysis),
-          tone: analysis.evidenceGap.decisive
-            ? 'neutral'
-            : outcome === 'met'
-              ? 'positive'
-              : 'negative',
+          detail:
+            outcome === 'unreachable' || outcome === 'no_quorum' ? null : outcomeText(analysis),
+          tone:
+            outcome === 'unreachable' || outcome === 'no_quorum'
+              ? 'negative'
+              : analysis.evidenceGap.decisive
+                ? 'attention'
+                : outcome === 'met'
+                  ? 'positive'
+                  : 'negative',
         },
     threshold: { label: threshold.label, note: threshold.note },
-    notices,
+    notices: resultNotices(analysis, config.procedure.oneShotStakes),
     consent,
     tally: analysis.tally,
     pivotal,
+    whip: consent ? null : whipSection(analysis),
     objectors: analysis.consentObjectors.map((row) => ({
       name: row.member.name,
       stance: row.stance,
@@ -172,10 +244,10 @@ export function buildSessionReport(
       members: analysis.lobby.map((row) => ({
         name: row.member.name,
         stance: row.stance,
-        priority: movability(row, direction),
+        priority: movabilityOf(analysis, row),
         levers: row.answer.levers,
         avoid: row.answer.concerns[0] ?? null,
-        citationLabels: row.answer.citations.map((c) => c.label),
+        citations: row.answer.citations,
       })),
     },
     members: rows.map((row) => ({
@@ -183,6 +255,7 @@ export function buildSessionReport(
       district: row.member.district,
       participation: row.participation,
       unreviewed: row.member.basis === 'unreviewed',
+      noDirectEvidence: gapIds.has(row.member.id),
       answer: row.answer,
     })),
     disclaimer: REPORT_DISCLAIMER,
