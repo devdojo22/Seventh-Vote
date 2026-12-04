@@ -9,7 +9,7 @@ export function TallyPanel({ analysis }: { analysis: SessionAnalysis }) {
   return (
     <Card padded={false} className="space-y-5 p-5 sm:p-8">
       <div className="flex flex-col items-start justify-between gap-1.5 sm:flex-row sm:items-baseline">
-        {outcome === 'unreachable' ? (
+        {outcome === 'unreachable' || outcome === 'no_quorum' ? (
           <strong className="font-display text-lg font-bold text-brick sm:text-xl">
             {outcomeHeadline(analysis)}
           </strong>

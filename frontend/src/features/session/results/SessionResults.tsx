@@ -1,30 +1,28 @@
 import { useState } from 'react';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
-import { Callout } from '@/components/ui/Callout';
-import { Card } from '@/components/ui/Card';
-import { DownloadIcon } from '@/components/ui/icons';
+import { CheckIcon, DownloadIcon } from '@/components/ui/icons';
 import { SectionHeading } from '@/components/ui/SectionHeading';
 import { CATEGORY_LABELS } from '@/data/agenda';
 import { Spinner } from '@/features/auth/AuthControls';
-import { UNREVIEWED_EXPLANATION, unreviewedSummary } from '@/lib/members'; // M4/01
-import { evidenceGapNote, thresholdExplanation } from '@/lib/simulation/session-summary';
 import { useAppStore } from '@/stores/app-store';
 import { useCouncilStore } from '@/stores/council-store';
+import { useSessionStore } from '@/stores/session-store';
 import type { SessionAnalysis, SessionInput } from '@/types/simulation';
 import { buildSessionReport } from '../report/session-report';
+import { comparisonByMember } from '../session-comparison';
+import { ComparisonPanel } from './ComparisonPanel';
 import { ConsentPanel } from './ConsentPanel';
 import { MemberReadCard } from './MemberReadCard';
 import { OutreachList } from './OutreachList';
 import { PivotalPanel } from './PivotalPanel';
+import { resultNotices } from './result-notices';
+import { ResultNotices } from './ResultNotices';
 import { TallyPanel } from './TallyPanel';
 import { ThresholdFigure } from './ThresholdFigure';
+import { WhipPanel } from './WhipPanel';
 
-const NOTICE_GRID: Record<number, string> = {
-  1: '',
-  2: 'md:grid-cols-2',
-  3: 'md:grid-cols-2 lg:grid-cols-3',
-};
+const DETAIL_TAG_CLASS =
+  'inline-flex items-center rounded-lg bg-paper px-3 py-1.5 text-[13px] font-medium text-ink/80';
 
 function useReportDownload(analysis: SessionAnalysis, input: SessionInput) {
   const config = useCouncilStore((s) => s.config);
@@ -55,60 +53,75 @@ export function SessionResults({
 }) {
   const oneShot = useCouncilStore((s) => s.config.procedure.oneShotStakes);
   const report = useReportDownload(analysis, input);
-  const { rows, rule, voting, notVoting, threshold, outcome } = analysis;
+  const { rows, rule, voting, notVoting, outcome } = analysis;
   const isConsent = outcome === 'consent';
-  const unreviewed = unreviewedSummary(rows.map((r) => r.member)); // M4/01
-  const notices = [
-    { title: threshold.note, body: thresholdExplanation(analysis) },
-    ...(oneShot ? [oneShot] : []),
-    ...(unreviewed ? [{ title: unreviewed, body: UNREVIEWED_EXPLANATION }] : []),
-  ];
-  const gapNote = evidenceGapNote(analysis);
+  const notices = resultNotices(analysis, oneShot);
+  const actualByMember = comparisonByMember(useSessionStore((s) => s.comparison)); // M5/05
 
   return (
     <div className="space-y-8">
       <div className="space-y-4">
-        <Card
-          padded={false}
-          className="flex flex-col items-stretch justify-between gap-6 p-5 sm:flex-row sm:items-center sm:p-8"
-        >
-          <div className="min-w-0 space-y-2.5">
-            <small className="block text-[11px] font-bold tracking-[0.16em] text-gold uppercase">
+        <div className="flex flex-col gap-3 font-jakarta sm:flex-row sm:items-center sm:justify-between">
+          <p
+            role="status"
+            aria-live="polite"
+            className="inline-flex items-center gap-2 self-start rounded-full bg-pine-bg px-3.5 py-1.5 text-[13px] font-semibold text-pine"
+          >
+            <CheckIcon className="size-4 shrink-0" />
+            Session complete · {voting.length} {voting.length === 1 ? 'read' : 'reads'}
+          </p>
+          <Button
+            variant="secondary"
+            onClick={() => void report.download()}
+            disabled={report.preparing}
+            aria-busy={report.preparing}
+          >
+            {report.preparing ? <Spinner /> : <DownloadIcon className="size-4" />}
+            {report.preparing ? 'Preparing PDF…' : 'Download PDF brief'}
+          </Button>
+        </div>
+
+        <div className="flex flex-col items-stretch justify-between gap-8 rounded-panel border border-line bg-white p-6 font-jakarta shadow-panel lg:flex-row lg:items-center lg:p-9">
+          <div className="min-w-0 space-y-3 lg:max-w-[560px]">
+            <p className="text-[11px] font-bold tracking-[0.14em] text-gold uppercase">
               Simulation result
-            </small>
-            <h2 className="font-display text-xl leading-tight font-bold text-navy sm:text-2xl lg:text-[30px]">
+            </p>
+            <h2 className="text-[26px] leading-[1.15] font-extrabold tracking-[-0.03em] text-navy sm:text-[32px]">
               {input.title}
             </h2>
-            <p className="text-[13px] text-muted">
+            <p className="text-sm text-muted">
               {CATEGORY_LABELS[input.category]} · {rule.label} · {input.ask}
             </p>
-            <div className="flex flex-wrap gap-2 pt-0.5">
-              <Badge>Committee: {input.committee || 'Not entered'}</Badge>
-              <Badge>Chair: {input.committeeChair || 'Chair not entered'}</Badge>
-              <Badge>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <span className={DETAIL_TAG_CLASS}>
+                Committee: {input.committee || 'Not entered'}
+              </span>
+              <span className={DETAIL_TAG_CLASS}>
+                Chair: {input.committeeChair || 'Chair not entered'}
+              </span>
+              <span className={DETAIL_TAG_CLASS}>
                 {voting.length} present · {notVoting} not voting
-              </Badge>
+              </span>
             </div>
           </div>
           <ThresholdFigure analysis={analysis} />
-        </Card>
-
-        <div className={`grid grid-cols-1 gap-4 ${NOTICE_GRID[notices.length]}`}>
-          {notices.map((notice) => (
-            <Callout key={notice.title} title={notice.title}>
-              {notice.body}
-            </Callout>
-          ))}
         </div>
-      </div>
 
-      {gapNote && <Callout title={gapNote.title}>{gapNote.body}</Callout>}
+        <ResultNotices notices={notices} />
+      </div>
 
       {isConsent ? (
         <ConsentPanel objectors={analysis.consentObjectors} />
       ) : (
         <>
           <TallyPanel analysis={analysis} />
+          <div className="space-y-4">
+            <SectionHeading
+              title="Whip count"
+              note="Server count against the workspace threshold"
+            />
+            <WhipPanel analysis={analysis} />
+          </div>
           <div className="space-y-4">
             <SectionHeading title="Who is pivotal?" note="One-member threshold test" />
             <PivotalPanel analysis={analysis} />
@@ -127,22 +140,24 @@ export function SessionResults({
         />
         <div className="space-y-2.5">
           {rows.map((row) => (
-            <MemberReadCard key={row.member.id} row={row} />
+            <MemberReadCard
+              key={row.member.id}
+              row={row}
+              noDirectEvidence={analysis.evidenceGap.members.some(
+                (gap) => gap.member.id === row.member.id,
+              )}
+              comparison={actualByMember.get(row.member.id)}
+            />
           ))}
         </div>
       </div>
 
       <OutreachList analysis={analysis} />
 
-      <Button
-        variant="secondary"
-        onClick={() => void report.download()}
-        disabled={report.preparing}
-        aria-busy={report.preparing}
-      >
-        {report.preparing ? <Spinner /> : <DownloadIcon className="size-4" />}
-        {report.preparing ? 'Preparing PDF…' : 'Download PDF brief'}
-      </Button>
+      <div className="space-y-4">
+        <SectionHeading title="Compare with the actual vote" note="Session-only · not saved" />
+        <ComparisonPanel analysis={analysis} />
+      </div>
     </div>
   );
 }

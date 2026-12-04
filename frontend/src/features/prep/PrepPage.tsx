@@ -1,27 +1,52 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Callout } from '@/components/ui/Callout';
 import { Card } from '@/components/ui/Card';
 import { CONTROL_CLASS, Field } from '@/components/ui/Field';
+import { CheckIcon, DownloadIcon } from '@/components/ui/icons';
 import { Loader } from '@/components/ui/Loader';
 import { Select } from '@/components/ui/Select';
 import { ASK_OPTIONS, CATEGORY_OPTIONS } from '@/data/form-options';
+import { Spinner } from '@/features/auth/AuthControls';
 import { LoadError } from '@/features/dossiers/DossierStates';
+import { ruleOrOrdinary } from '@/lib/simulation/thresholds';
 import { useAppStore } from '@/stores/app-store';
 import { useCouncilStore } from '@/stores/council-store';
 import { usePrepStore } from '@/stores/prep-store';
 import { useSessionStore } from '@/stores/session-store';
 import { PrepBriefCard } from './PrepBriefCard';
-import type { PrepValues } from './prep-brief';
+import type { PrepBrief, PrepValues } from './prep-brief';
 import { prepSchema } from './prep-schema';
+import { buildPrepReport } from './report/prep-report';
 
 const ERROR_TITLE = 'Couldn’t build the rehearsal brief';
 
+function usePrepReportDownload() {
+  const councilName = useCouncilStore((s) => s.config.councilName);
+  const showToast = useAppStore((s) => s.showToast);
+  const [preparing, setPreparing] = useState(false);
+
+  const download = async (brief: PrepBrief) => {
+    setPreparing(true);
+    try {
+      const report = buildPrepReport(brief, councilName, new Date());
+      const { downloadPrepReport } = await import('./report/download-prep-report');
+      await downloadPrepReport(report);
+    } catch {
+      showToast('The PDF couldn’t be created. Try again.');
+    } finally {
+      setPreparing(false);
+    }
+  };
+  return { preparing, download };
+}
+
 export function PrepPage() {
   const members = useCouncilStore((s) => s.members);
+  const rules = useCouncilStore((s) => s.rules);
   const values = usePrepStore((s) => s.values);
   const brief = usePrepStore((s) => s.brief);
   const status = usePrepStore((s) => s.status);
@@ -30,6 +55,7 @@ export function PrepPage() {
   const cancel = usePrepStore((s) => s.cancel);
   const loadFromSession = usePrepStore((s) => s.loadFromSession);
   const showToast = useAppStore((s) => s.showToast);
+  const report = usePrepReportDownload();
   const loading = status.state === 'loading';
 
   const {
@@ -49,14 +75,21 @@ export function PrepPage() {
   }, [brief]);
 
   const loadSessionItem = () => {
-    const session = useSessionStore.getState().input;
-    if (!session) {
+    const { result, input } = useSessionStore.getState();
+    if (result) {
+      loadFromSession({
+        input: result.input,
+        rule: result.analysis.rule,
+        analysis: result.analysis,
+      });
+    } else if (input) {
+      loadFromSession({ input, rule: ruleOrOrdinary(rules, input.actionType), analysis: null });
+    } else {
       showToast('Run a council session first');
       return;
     }
-    loadFromSession(session);
     reset(usePrepStore.getState().values);
-    showToast('Current session item loaded');
+    showToast(result ? 'Session item and vote loaded' : 'Current session item loaded');
   };
 
   return (
@@ -177,7 +210,26 @@ export function PrepPage() {
         ))}
 
       {brief && !loading && (
-        <div ref={briefRef} className="animate-fade-in scroll-mt-20">
+        <div ref={briefRef} className="animate-fade-in scroll-mt-20 space-y-4">
+          <div className="flex flex-col gap-3 font-jakarta sm:flex-row sm:items-center sm:justify-between">
+            <p
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center gap-2 self-start rounded-full bg-pine-bg px-3.5 py-1.5 text-[13px] font-semibold text-pine"
+            >
+              <CheckIcon className="size-4 shrink-0" />
+              Brief ready · {brief.answer.memberName}
+            </p>
+            <Button
+              variant="secondary"
+              onClick={() => void report.download(brief)}
+              disabled={report.preparing}
+              aria-busy={report.preparing}
+            >
+              {report.preparing ? <Spinner /> : <DownloadIcon className="size-4" />}
+              {report.preparing ? 'Preparing PDF…' : 'Download PDF brief'}
+            </Button>
+          </div>
           <PrepBriefCard brief={brief} />
         </div>
       )}

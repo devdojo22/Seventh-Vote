@@ -3,10 +3,12 @@ import { SourceLink } from '@/components/SourceLink';
 import { BulletList } from '@/components/ui/BulletList';
 import { Callout } from '@/components/ui/Callout';
 import { EVIDENCE_PIECE_KIND_LABELS } from '@/data/evidence-kinds';
+import { SimulationChecks } from '@/features/simulation/SimulationChecks';
 import { citationSourceName } from '@/features/simulation/simulation-citations';
 import { NOT_A_QUOTE, NOTHING_IN_EVIDENCE } from '@/features/simulation/simulation-text';
 import { initials } from '@/lib/members';
 import type { StanceLabel } from '@/types/simulation';
+import { PlaceInVote } from './PlaceInVote';
 import { MAX_DATA_GAPS, type PrepBrief } from './prep-brief';
 
 const AI_BASIS = 'Simulated by AI from the cited dossier evidence.';
@@ -49,9 +51,9 @@ function BriefList({ items }: { items: string[] }) {
 }
 
 export function PrepBriefCard({ brief }: { brief: PrepBrief }) {
-  const { member, answer } = brief;
+  const { answer } = brief;
   const sources = answer.citations;
-  const gaps = member.data_gaps.slice(0, MAX_DATA_GAPS);
+  const gaps = (answer.dataGaps ?? []).slice(0, MAX_DATA_GAPS);
 
   return (
     <div className="space-y-5">
@@ -64,7 +66,7 @@ export function PrepBriefCard({ brief }: { brief: PrepBrief }) {
           aria-hidden="true"
           className="relative grid size-14 shrink-0 place-items-center rounded-full bg-[#f8eedb] font-display text-base font-bold text-navy sm:size-16 sm:text-lg"
         >
-          {initials(member.name)}
+          {initials(answer.memberName)}
         </span>
         <div className="relative min-w-0 space-y-1.5">
           <span className="block text-[10px] font-bold tracking-[0.16em] text-gold uppercase">
@@ -74,9 +76,11 @@ export function PrepBriefCard({ brief }: { brief: PrepBrief }) {
             {answer.memberName}
           </h2>
           <p className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <span className={`${HEADER_PILL} bg-white/12 text-white ring-1 ring-white/15`}>
-              {member.district}
-            </span>
+            {answer.district && (
+              <span className={`${HEADER_PILL} bg-white/12 text-white ring-1 ring-white/15`}>
+                {answer.district}
+              </span>
+            )}
             <span className={`${HEADER_PILL} ${HEADER_STANCE_CLASSES[answer.stance]}`}>
               {answer.stance}
             </span>
@@ -87,7 +91,11 @@ export function PrepBriefCard({ brief }: { brief: PrepBrief }) {
         </div>
       </div>
 
-      {member.basis === 'unreviewed' && (
+      {brief.place && <PlaceInVote place={brief.place} freshStance={answer.stance} />}
+
+      <SimulationChecks checks={answer.checks} />
+
+      {answer.basis === 'unreviewed' && (
         <Callout title="Based on an unreviewed draft">
           No version of {answer.memberName}&rsquo;s dossier has been approved yet, so this brief
           uses version {answer.versionNo}, which nobody has reviewed.
@@ -128,7 +136,7 @@ export function PrepBriefCard({ brief }: { brief: PrepBrief }) {
       </BriefCard>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <BriefCard title="Landmines to avoid" basis={AI_BASIS}>
+        <BriefCard title="What to avoid" basis={AI_BASIS}>
           <BriefList items={answer.concerns} />
         </BriefCard>
 

@@ -1,5 +1,11 @@
 import { create } from 'zustand';
-import { prepAgenda, type PrepBrief, type PrepValues } from '@/features/prep/prep-brief';
+import {
+  prepAgenda,
+  prepPlace,
+  type PrepBrief,
+  type PrepSession,
+  type PrepValues,
+} from '@/features/prep/prep-brief';
 import { answerMemberId, runSimulation } from '@/features/simulation/simulation-api';
 import {
   latestRequest,
@@ -7,7 +13,6 @@ import {
   type SimulationErrorStatus,
 } from '@/features/simulation/simulation-request';
 import { ResponseContractError } from '@/lib/api/http';
-import type { SessionInput } from '@/types/simulation';
 import { useCouncilStore } from './council-store';
 
 export type PrepStatus =
@@ -17,10 +22,10 @@ const IDLE: PrepStatus = { state: 'idle' };
 
 interface PrepState {
   values: PrepValues;
-  sessionContext: SessionInput | null;
+  session: PrepSession | null;
   brief: PrepBrief | null;
   status: PrepStatus;
-  loadFromSession: (input: SessionInput) => void;
+  loadFromSession: (session: PrepSession) => void;
   build: (values: PrepValues) => Promise<void>;
   retry: () => Promise<void>;
   cancel: () => void;
@@ -29,7 +34,7 @@ interface PrepState {
 
 const simulations = latestRequest();
 
-function initialPrep(): Pick<PrepState, 'values' | 'sessionContext' | 'brief' | 'status'> {
+function initialPrep(): Pick<PrepState, 'values' | 'session' | 'brief' | 'status'> {
   const { members, sessionDefaults } = useCouncilStore.getState();
   return {
     values: {
@@ -38,7 +43,7 @@ function initialPrep(): Pick<PrepState, 'values' | 'sessionContext' | 'brief' | 
       ask: sessionDefaults.ask,
       pitch: sessionDefaults.desc,
     },
-    sessionContext: null,
+    session: null,
     brief: null,
     status: IDLE,
   };
@@ -50,28 +55,32 @@ export const usePrepStore = create<PrepState>()((set, get) => ({
     simulations.abort();
     set(initialPrep());
   },
-  loadFromSession: (input) =>
+  loadFromSession: (session) =>
     set((state) => ({
-      sessionContext: input,
-      values: { ...state.values, category: input.category, ask: input.ask, pitch: input.desc },
+      session,
+      values: {
+        ...state.values,
+        category: session.input.category,
+        ask: session.input.ask,
+        pitch: session.input.desc,
+      },
     })),
   build: async (values) => {
     const member = useCouncilStore.getState().membersById[values.memberId];
     if (!member) return;
+    const { session } = get();
 
     set({ values, status: { state: 'loading', memberName: member.name } });
     await simulations.run(
       async (signal) => {
-        const run = await runSimulation(prepAgenda(values, get().sessionContext), [member.id], {
-          signal,
-        });
+        const run = await runSimulation(prepAgenda(values, session), [member.id], { signal });
         const answer = run.answers.find((a) => answerMemberId(a) === member.id);
         if (!answer) throw new ResponseContractError('The run has no answer for this member');
         return answer;
       },
       {
         onDone: (answer) => {
-          set({ brief: { member, answer }, status: IDLE });
+          set({ brief: { answer, place: prepPlace(values, session), values }, status: IDLE });
         },
         onError: (error) => {
           set({ status: simulationErrorStatus(error) });

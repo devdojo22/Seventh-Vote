@@ -132,7 +132,39 @@ export interface PivotalAnalysis {
   candidates: PivotalCandidate[];
 }
 
-export type SessionOutcome = 'met' | 'short' | 'consent' | 'unreachable';
+export const SESSION_OUTCOMES = ['met', 'short', 'consent', 'unreachable', 'no_quorum'] as const;
+export type SessionOutcome = (typeof SESSION_OUTCOMES)[number];
+
+export interface Quorum {
+  required: number;
+  present: number;
+  met: boolean;
+}
+
+export const WHIP_GROUPS = [
+  'firm',
+  'leaning',
+  'undecided',
+  'leaningAgainst',
+  'firmAgainst',
+  'notVoting',
+] as const;
+export type WhipGroup = (typeof WHIP_GROUPS)[number];
+
+export const WHIP_STATUSES = ['secured', 'likely', 'short', 'unreachable', 'consent'] as const;
+export type WhipStatus = (typeof WHIP_STATUSES)[number];
+
+export interface WhipCount {
+  target: number;
+  secured: number;
+  likely: number;
+  structural: number;
+  needed: number;
+  cushion: number;
+  status: WhipStatus;
+  groups: Record<WhipGroup, MemberRow[]>;
+  flipPath: PresentMemberRow[];
+}
 
 export interface TallySegment {
   key: string;
@@ -158,11 +190,13 @@ export interface SessionAnalysis {
   lobby: PresentMemberRow[];
   consentObjectors: PresentMemberRow[];
   evidenceGap: EvidenceGap;
+  quorum: Quorum | null;
+  whip: WhipCount;
+  movability: Readonly<Record<MemberId, number>>;
 }
 
 export interface EvidenceGap {
   members: PresentMemberRow[];
-  /** These members alone could reverse the projected result, so it should not be relied on. */
   decisive: boolean;
 }
 
@@ -197,4 +231,55 @@ export interface StanceDefinition {
   label: StanceLabel;
   pillClass: string;
   barClass: string;
+}
+
+export const ACTUAL_VOTES = ['yes', 'no', 'abstain', 'absent', 'recused'] as const;
+export type ActualVote = (typeof ACTUAL_VOTES)[number];
+
+export const PREDICTED_VOTES = ['yes', 'no', 'undecided', 'absent', 'recused'] as const;
+export type PredictedVote = (typeof PREDICTED_VOTES)[number];
+
+export const COMPARISON_RESULTS = [
+  'match',
+  'miss',
+  'no_call',
+  'attendance_changed',
+  'not_voting',
+] as const;
+export type ComparisonResult = (typeof COMPARISON_RESULTS)[number];
+
+export const ITEM_OUTCOMES = [
+  'passes',
+  'fails',
+  'no_quorum',
+  'unreachable',
+  'stays',
+  'pulled',
+] as const;
+export type ItemOutcome = (typeof ITEM_OUTCOMES)[number];
+
+export interface MemberComparison {
+  row: MemberRow;
+  predicted: PredictedVote;
+  actual: ActualVote;
+  result: ComparisonResult;
+}
+
+export interface SessionComparison {
+  members: MemberComparison[];
+  summary: {
+    called: number;
+    matched: number;
+    missed: number;
+    noCall: number;
+    attendanceChanged: number;
+    accuracy: number | null;
+  };
+  predicted: { yes: number; no: number; undecided: number; outcome: ItemOutcome };
+  actual: Record<ActualVote, number> & {
+    present: number;
+    threshold: Threshold;
+    outcome: ItemOutcome;
+  };
+  outcomeMatched: boolean;
 }
