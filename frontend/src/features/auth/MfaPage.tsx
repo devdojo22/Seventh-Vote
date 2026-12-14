@@ -17,7 +17,7 @@ import { readReturnTo } from './return-to';
 
 const NO_CHALLENGE_NOTICE: AuthNoticeContent = {
   title: 'No sign-in in progress',
-  body: 'Sign-in challenges are kept only while this page stays open. Please sign in with your email and password first.',
+  body: 'Sign-in challenges are kept only in the browser tab where you signed in. Please sign in with your email and password first.',
 };
 
 export function MfaPage() {
