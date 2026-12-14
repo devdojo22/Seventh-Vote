@@ -10,12 +10,20 @@ const MAX_DOSSIER_SOURCES = 15;
 const NO_LEADERSHIP_ROLE = /^\s*none/i;
 const NOT_A_CURRENT_ROLE = /\b(former|past|previous|outgoing|emeritus|elect|incoming|no role)\b/i;
 
+const SKIPPED_WORDS = new Set('dr dr. rev rev. hon hon. jr jr. sr sr. ii iii iv'.split(' '));
+
+function isSkipped(word: string): boolean {
+  return SKIPPED_WORDS.has(word.toLowerCase().replace(/,+$/, ''));
+}
+
 export function initials(name: string): string {
-  const first = name.trim().split(/\s+/)[0] ?? '';
-  if (/^[A-Z]{2}$/.test(first)) return first;
-  return name
+  const words = name
+    .trim()
     .split(/\s+/)
-    .filter((part) => !['Sr.', 'Jr.'].includes(part))
+    .filter((part) => part && !isSkipped(part));
+  const first = words[0] ?? '';
+  if (/^[A-Z]{2}$/.test(first)) return first;
+  return words
     .map((part) => part[0])
     .slice(0, 2)
     .join('');

@@ -2,7 +2,40 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { makeMember } from '@/test/factories';
 import { memberSchema } from '@/types/member';
-import { primaryRole, recordDepth } from './members';
+import { initials, primaryRole, recordDepth } from './members';
+
+describe('initials', () => {
+  it('skips a title before the name, as the council roster writes it', () => {
+    expect(initials('Dr. Jeff Warren')).toBe('JW');
+    expect(initials('Dr. Michalyn Easter-Thomas')).toBe('ME');
+  });
+
+  it('keeps names without a title as they were', () => {
+    expect(initials('Jeff Warren')).toBe('JW');
+    expect(initials('Edmund Ford, Sr.')).toBe('EF');
+    expect(initials('JB Smiley, Jr.')).toBe('JB');
+  });
+
+  it('gives every current Memphis member the same initials as before', () => {
+    expect(initials('J. Ford Canale')).toBe('JF');
+    expect(initials('Pearl Eva Walker')).toBe('PE');
+    expect(initials('Jana Swearengen-Washington')).toBe('JS');
+  });
+
+  it('handles extra spaces, a lone title and an empty name', () => {
+    expect(initials('  Dr.   Jeff   Warren ')).toBe('JW');
+    expect(initials('Dr.')).toBe('');
+    expect(initials('')).toBe('');
+  });
+
+  it('skips the same titles and suffixes as the server, in any case and with a trailing comma', () => {
+    expect(initials('Rev Jane Doe')).toBe('JD');
+    expect(initials('DR. Jeff Warren')).toBe('JW');
+    expect(initials('Hon Jane Doe')).toBe('JD');
+    expect(initials('Rev., Jane Doe')).toBe('JD');
+    expect(initials('Edmund Ford III')).toBe('EF');
+  });
+});
 
 describe('primaryRole', () => {
   const withRoles = (leadership_role: string, committees: Record<string, string>) =>
@@ -100,8 +133,9 @@ describe('recordDepth', () => {
     const depth = Object.fromEntries(members.map((m) => [m.id, recordDepth(m)]));
 
     // Formerly reduced by hard-coded IDs; now scored like everyone else.
-    expect(depth['janika-white']).toEqual({ label: 'Moderate', percent: 55 });
-    expect(depth['edmund-ford-sr']).toEqual({ label: 'Moderate', percent: 75 });
+    // Dec 3, 2026 snapshot: 15 votes, 4 positions, 1 sourced quote = 24; 13 + 8 * 2 + 3 = 32.
+    expect(depth['janika-white']).toEqual({ label: 'Strong', percent: 100 });
+    expect(depth['edmund-ford-sr']).toEqual({ label: 'Strong', percent: 100 });
     expect(members).toHaveLength(13);
   });
 });
