@@ -121,7 +121,7 @@ export class InvitationService {
         { invitationId: invitation.id, delivery: describeDeliveryError(error) },
         'invitation email could not be sent',
       );
-      await this.deps.invitations.revoke(invitation.id, workspace.id, now, [role]);
+      await this.deps.invitations.revoke(invitation.id, workspace.id, now, [role], null);
       await this.deps.audit.record(context, {
         action: 'invitation.email_failed',
         userId: invitedById,
@@ -131,9 +131,28 @@ export class InvitationService {
       throw new HttpError(502, 'The invitation email could not be sent. Try again.');
     }
 
-    if (!(await this.deps.invitations.markSent(invitation, this.deps.now()))) {
-      // Revoked while its email was in flight (e.g. a Principal transfer completed); the emailed link is dead
-      // and nothing was superseded. Recorded, since the recipient holds an email no other entry explains.
+    let sent: boolean;
+    try {
+      sent = await this.deps.invitations.markSent(invitation, this.deps.now(), {
+        action: 'invitation.created',
+        userId: invitedById,
+        workspaceId: workspace.id,
+        ip: context.ip,
+        meta: { invitationId: invitation.id, role, canEditDossiers, canApproveDossiers },
+      });
+    } catch (error: unknown) {
+      // Any step of the transaction may have failed (lock, update, supersede, audit entry): logged as that.
+      context.log.error(
+        { invitationId: invitation.id, errorType: error instanceof Error ? error.name : typeof error },
+        'invitation could not be saved as sent',
+      );
+      await this.withdrawUnsaved(invitation.id, workspace.id, role, invitedById, context);
+      throw new HttpError(
+        500,
+        'The invitation email was sent, but the invitation could not be saved, so its link will not work. Invite again.',
+      );
+    }
+    if (!sent) {
       await this.deps.audit.record(context, {
         action: 'invitation.cancelled_while_sending',
         userId: invitedById,
@@ -145,13 +164,30 @@ export class InvitationService {
         'The invitation was withdrawn while its email was being sent, so the emailed link will not work. Invite again.',
       );
     }
-    await this.deps.audit.record(context, {
-      action: 'invitation.created',
-      userId: invitedById,
-      workspaceId: workspace.id,
-      meta: { invitationId: invitation.id, role, canEditDossiers, canApproveDossiers },
-    });
     return toInvitationResponse(invitation);
+  }
+
+  private async withdrawUnsaved(
+    invitationId: string,
+    workspaceId: string,
+    role: Role,
+    invitedById: string,
+    context: RequestContext,
+  ): Promise<void> {
+    try {
+      await this.deps.invitations.revoke(invitationId, workspaceId, this.deps.now(), [role], {
+        action: 'invitation.cancelled_while_sending',
+        userId: invitedById,
+        workspaceId,
+        ip: context.ip,
+        meta: { invitationId, role, reason: 'not_saved' },
+      });
+    } catch (error: unknown) {
+      context.log.error(
+        { invitationId, errorType: error instanceof Error ? error.name : typeof error },
+        'unsaved invitation could not be withdrawn',
+      );
+    }
   }
 
   /** Pending invitations of the given roles only (see manageableInvitationRoles). */
@@ -167,15 +203,14 @@ export class InvitationService {
     roles: readonly Role[],
     context: RequestContext,
   ): Promise<void> {
-    if (!(await this.deps.invitations.revoke(invitationId, workspaceId, this.deps.now(), roles))) {
-      throw new HttpError(404, 'Invitation not found');
-    }
-    await this.deps.audit.record(context, {
+    const revoked = await this.deps.invitations.revoke(invitationId, workspaceId, this.deps.now(), roles, {
       action: 'invitation.revoked',
       userId: actorId,
       workspaceId,
+      ip: context.ip,
       meta: { invitationId },
     });
+    if (!revoked) throw new HttpError(404, 'Invitation not found');
   }
 
   /** What the link holder needs to choose between creating an account and signing in to join. */
@@ -204,13 +239,14 @@ export class InvitationService {
         invitation.id,
         { email: invitation.email, firstName: input.firstName, lastName: input.lastName, passwordHash },
         this.deps.now(),
+        context.ip,
       );
     } catch (error) {
       // A concurrent sign-up with this email, or a concurrent Principal change: nothing was saved.
       if (isUniqueConstraintViolation(error)) throw new HttpError(409, 'The invitation could not be accepted. Try again.');
       throw error;
     }
-    return await this.finish(result, invitation, context, true);
+    return await this.finish(result, invitation, context);
   }
 
   /** Adds the membership to the signed-in account, which must have the invited email. */
@@ -229,12 +265,12 @@ export class InvitationService {
     }
     let result: AcceptResult;
     try {
-      result = await this.deps.invitations.acceptForUser(invitation.id, user.id, this.deps.now());
+      result = await this.deps.invitations.acceptForUser(invitation.id, user.id, this.deps.now(), context.ip);
     } catch (error) {
       if (isUniqueConstraintViolation(error)) throw new HttpError(409, 'The invitation could not be accepted. Try again.');
       throw error;
     }
-    return await this.finish(result, invitation, context, false);
+    return await this.finish(result, invitation, context);
   }
 
   private async usable(token: string): Promise<InvitationWithWorkspace | null> {
@@ -253,7 +289,6 @@ export class InvitationService {
     result: AcceptResult,
     invitation: Invitation,
     context: RequestContext,
-    newAccount: boolean,
   ): Promise<InvitationAcceptedResponse> {
     if (result.status === 'account-exists') throw accountExists();
     if (result.status === 'invalid') return await this.reject(context, null, 'invalid');
@@ -274,24 +309,6 @@ export class InvitationService {
         meta: { invitationId: invitation.id, reason: 'seat-limit' },
       });
       throw seatLimitReached(NO_SEAT_TO_ACCEPT);
-    }
-    await this.deps.audit.record(context, {
-      action: 'invitation.accepted',
-      userId: result.userId,
-      workspaceId: result.workspaceId,
-      meta: { invitationId: invitation.id, role: result.role, newAccount },
-    });
-    if (result.role === Role.PRINCIPAL) {
-      await this.deps.audit.record(context, {
-        action: 'workspace.principal_transferred',
-        userId: invitation.invitedById,
-        workspaceId: result.workspaceId,
-        meta: {
-          fromUserId: result.change.previousPrincipalId,
-          toUserId: result.userId,
-          previousPrincipalOutcome: result.change.previousPrincipalOutcome,
-        },
-      });
     }
     return { accepted: true, workspaceId: result.workspaceId };
   }

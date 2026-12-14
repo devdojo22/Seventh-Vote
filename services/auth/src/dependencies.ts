@@ -131,7 +131,6 @@ export function createServices(config: AppConfig, repositories: Repositories, em
       memberships: repositories.memberships,
       users: repositories.users,
       invitations,
-      audit,
       now,
     }),
     invitations,

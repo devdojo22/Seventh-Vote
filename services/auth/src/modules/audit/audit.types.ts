@@ -36,6 +36,11 @@ export type AuditAction =
 /** Flat, non-secret context. Never put passwords, tokens, hashes or one-time codes here. */
 export type AuditMeta = Readonly<Record<string, string | number | boolean | null>>;
 
+export interface AuditActor {
+  userId: string | null;
+  ip: string | null;
+}
+
 export interface AuditEntry {
   action: AuditAction;
   userId: string | null;

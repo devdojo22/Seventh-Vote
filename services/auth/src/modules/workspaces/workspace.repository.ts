@@ -1,6 +1,7 @@
 import { Role, type Prisma, type PrismaClient, type User, type Workspace } from '@prisma/client';
 import { isUniqueConstraintViolation } from '../../shared/errors/prisma-errors.js';
 import { insertAuditEntry } from '../audit/audit.repository.js';
+import type { AuditActor, AuditMeta } from '../audit/audit.types.js';
 import {
   AFFILIATE_MEMBERSHIP,
   pendingAffiliateInvitation,
@@ -37,6 +38,11 @@ export interface VoteRulesUpdate {
   voteTieBreak: string;
 }
 
+export interface VoteRulesChange {
+  update: VoteRulesUpdate;
+  auditMeta: AuditMeta;
+}
+
 export type LifecycleResult = 'done' | 'not-found' | 'already-in-state';
 
 export type DeletionResult = 'deleted' | 'not-found' | 'not-archived' | 'confirmation-mismatch';
@@ -56,6 +62,28 @@ async function deleteAppData(tx: Prisma.TransactionClient, workspaceId: string):
     SELECT to_regclass('app.members') IS NOT NULL AS present`;
   if (schema?.present !== true) return;
 
+  // Tables added by later API migrations: skipped where those migrations have not run yet, instead of failing the
+  // whole deletion on a missing relation.
+  const [later] = await tx.$queryRaw<{ runs: boolean; embeddings: boolean; officers: boolean }[]>`
+    SELECT to_regclass('app.simulation_runs') IS NOT NULL AS runs,
+           to_regclass('app.dossier_embeddings') IS NOT NULL AS embeddings,
+           to_regclass('app.council_officers') IS NOT NULL AS officers`;
+  if (later?.runs === true) {
+    await tx.$executeRaw`DELETE FROM app.simulation_runs WHERE workspace_id = ${workspaceId}::uuid`;
+  }
+  if (later?.embeddings === true) {
+    await tx.$executeRaw`
+      DELETE FROM app.dossier_embeddings WHERE workspace_id = ${workspaceId}::uuid
+        OR member_id IN (SELECT id FROM app.members WHERE workspace_id = ${workspaceId}::uuid)
+        OR dossier_version_id IN (
+          SELECT v.id FROM app.dossier_versions v JOIN app.dossiers d ON d.id = v.dossier_id
+          WHERE d.workspace_id = ${workspaceId}::uuid)`;
+  }
+  if (later?.officers === true) {
+    await tx.$executeRaw`
+      DELETE FROM app.council_officers WHERE workspace_id = ${workspaceId}::uuid
+        OR member_id IN (SELECT id FROM app.members WHERE workspace_id = ${workspaceId}::uuid)`;
+  }
   await tx.$executeRaw`UPDATE app.dossiers SET current_version_id = NULL WHERE workspace_id = ${workspaceId}::uuid`;
   await tx.$executeRaw`
     DELETE FROM app.review_status_changes WHERE version_id IN (
@@ -83,14 +111,15 @@ export interface WorkspaceRepository {
   findById(id: string): Promise<Workspace | null>;
   updateVoteRules(
     id: string,
-    build: (current: Workspace) => VoteRulesUpdate,
+    build: (current: Workspace) => VoteRulesChange,
+    actor: AuditActor,
   ): Promise<Workspace | null>;
-  create(workspace: NewWorkspace): Promise<Workspace | null>;
+  create(workspace: NewWorkspace, actor: AuditActor): Promise<Workspace | null>;
   listOverview(now: Date): Promise<WorkspaceOverview[]>;
   readAffiliateSeats(id: string, now: Date): Promise<AffiliateSeatUsage | null>;
   updateSeatLimit(id: string, seatLimit: number | null, actor: SeatLimitActor, now: Date): Promise<SeatLimitResult>;
-  archive(id: string, now: Date): Promise<LifecycleResult>;
-  restore(id: string): Promise<LifecycleResult>;
+  archive(id: string, now: Date, actor: AuditActor): Promise<LifecycleResult>;
+  restore(id: string, actor: AuditActor): Promise<LifecycleResult>;
   deletePermanently(id: string, confirmSlug: string, actor: DeletionActor, now: Date): Promise<DeletionResult>;
 }
 
@@ -103,19 +132,39 @@ export class PrismaWorkspaceRepository implements WorkspaceRepository {
 
   async updateVoteRules(
     id: string,
-    build: (current: Workspace) => VoteRulesUpdate,
+    build: (current: Workspace) => VoteRulesChange,
+    actor: AuditActor,
   ): Promise<Workspace | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM workspaces WHERE id = ${id}::uuid FOR UPDATE`;
       const current = await tx.workspace.findUnique({ where: { id } });
       if (!current) return null;
-      return tx.workspace.update({ where: { id }, data: build(current) });
+      const { update, auditMeta } = build(current);
+      const updated = await tx.workspace.update({ where: { id }, data: update });
+      await insertAuditEntry(tx, {
+        action: 'workspace.settings_updated',
+        userId: actor.userId,
+        workspaceId: id,
+        ip: actor.ip,
+        meta: auditMeta,
+      });
+      return updated;
     });
   }
 
-  async create(workspace: NewWorkspace): Promise<Workspace | null> {
+  async create(workspace: NewWorkspace, actor: AuditActor): Promise<Workspace | null> {
     try {
-      return await this.prisma.workspace.create({ data: workspace });
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.workspace.create({ data: workspace });
+        await insertAuditEntry(tx, {
+          action: 'workspace.created',
+          userId: actor.userId,
+          workspaceId: created.id,
+          ip: actor.ip,
+          meta: { slug: created.slug },
+        });
+        return created;
+      });
     } catch (error) {
       if (isUniqueConstraintViolation(error)) return null;
       throw error;
@@ -179,12 +228,12 @@ export class PrismaWorkspaceRepository implements WorkspaceRepository {
     });
   }
 
-  archive(id: string, now: Date): Promise<LifecycleResult> {
-    return this.setArchivedAt(id, now);
+  archive(id: string, now: Date, actor: AuditActor): Promise<LifecycleResult> {
+    return this.setArchivedAt(id, now, actor);
   }
 
-  restore(id: string): Promise<LifecycleResult> {
-    return this.setArchivedAt(id, null);
+  restore(id: string, actor: AuditActor): Promise<LifecycleResult> {
+    return this.setArchivedAt(id, null, actor);
   }
 
  
@@ -216,13 +265,19 @@ export class PrismaWorkspaceRepository implements WorkspaceRepository {
     );
   }
 
-  private setArchivedAt(id: string, archivedAt: Date | null): Promise<LifecycleResult> {
+  private setArchivedAt(id: string, archivedAt: Date | null, actor: AuditActor): Promise<LifecycleResult> {
     return this.prisma.$transaction(async (tx): Promise<LifecycleResult> => {
       await lockWorkspace(tx, id);
       const workspace = await tx.workspace.findUnique({ where: { id } });
       if (!workspace) return 'not-found';
       if ((workspace.archivedAt === null) === (archivedAt === null)) return 'already-in-state';
       await tx.workspace.update({ where: { id }, data: { archivedAt } });
+      await insertAuditEntry(tx, {
+        action: archivedAt === null ? 'workspace.restored' : 'workspace.archived',
+        userId: actor.userId,
+        workspaceId: id,
+        ip: actor.ip,
+      });
       return 'done';
     });
   }

@@ -7,6 +7,8 @@ import {
   type User,
   type Workspace,
 } from '@prisma/client';
+import { insertAuditEntry } from '../audit/audit.repository.js';
+import type { AuditActor } from '../audit/audit.types.js';
 import { assertSeatCanBeOccupied } from './affiliate-seats.js';
 import { lockWorkspace } from './workspace.repository.js';
 
@@ -120,9 +122,15 @@ export interface MembershipRepository {
     workspaceId: string,
     previousPrincipal: PreviousPrincipalOutcome,
     now: Date,
+    actor: AuditActor,
   ): Promise<TransferResult>;
-  setAffiliateDossierGrants(userId: string, workspaceId: string, grants: DossierGrants): Promise<MembershipWithUser | null>;
-  removeAffiliate(userId: string, workspaceId: string, now: Date): Promise<boolean>;
+  setAffiliateDossierGrants(
+    userId: string,
+    workspaceId: string,
+    grants: DossierGrants,
+    actor: AuditActor,
+  ): Promise<MembershipWithUser | null>;
+  removeAffiliate(userId: string, workspaceId: string, now: Date, actor: AuditActor): Promise<boolean>;
 }
 
 export class PrismaMembershipRepository implements MembershipRepository {
@@ -171,6 +179,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
     workspaceId: string,
     previousPrincipal: PreviousPrincipalOutcome,
     now: Date,
+    actor: AuditActor,
   ): Promise<TransferResult> {
     return this.prisma.$transaction(async (tx): Promise<TransferResult> => {
       await lockWorkspace(tx, workspaceId);
@@ -188,27 +197,59 @@ export class PrismaMembershipRepository implements MembershipRepository {
         previousPrincipal,
         now,
       });
+      await insertAuditEntry(tx, {
+        action: 'workspace.principal_transferred',
+        userId: actor.userId,
+        workspaceId,
+        ip: actor.ip,
+        meta: {
+          fromUserId: change.previousPrincipalId,
+          toUserId: userId,
+          previousPrincipalOutcome: change.previousPrincipalOutcome,
+        },
+      });
       return { status: 'transferred', ...change };
     });
   }
 
-  async setAffiliateDossierGrants(
+  setAffiliateDossierGrants(
     userId: string,
     workspaceId: string,
     grants: DossierGrants,
+    actor: AuditActor,
   ): Promise<MembershipWithUser | null> {
-    const { count } = await this.prisma.membership.updateMany({
-      where: { userId, workspaceId, role: Role.AFFILIATE },
-      data: grants,
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.membership.updateMany({
+        where: { userId, workspaceId, role: Role.AFFILIATE },
+        data: grants,
+      });
+      if (count !== 1) return null;
+      await insertAuditEntry(tx, {
+        action: 'membership.updated',
+        userId: actor.userId,
+        workspaceId,
+        ip: actor.ip,
+        meta: { memberId: userId, ...grants },
+      });
+      return tx.membership.findUnique({
+        where: { userId_workspaceId: { userId, workspaceId } },
+        include: { user: true },
+      });
     });
-    return count === 1 ? this.findWithUser(userId, workspaceId) : null;
   }
 
-  removeAffiliate(userId: string, workspaceId: string, now: Date): Promise<boolean> {
+  removeAffiliate(userId: string, workspaceId: string, now: Date, actor: AuditActor): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.membership.deleteMany({ where: { userId, workspaceId, role: Role.AFFILIATE } });
       if (count !== 1) return false;
       await revokeWorkspaceSessions(tx, [userId], workspaceId, now);
+      await insertAuditEntry(tx, {
+        action: 'membership.removed',
+        userId: actor.userId,
+        workspaceId,
+        ip: actor.ip,
+        meta: { memberId: userId },
+      });
       return true;
     });
   }
