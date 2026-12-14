@@ -146,6 +146,10 @@ function inferredRules(seatCount: number): ActionRule[] {
   ];
 }
 
+export function actionRulesFor(voteRules: SavedVoteRules | null, seatCount: number): ActionRule[] {
+  return voteRules ? savedRules(seatCount, voteRules) : inferredRules(seatCount);
+}
+
 function neutralConfig(seatCount: number, workspace: WorkspaceInfo): CouncilConfig {
   return {
     councilName: workspace.name,
@@ -173,7 +177,7 @@ export function councilProfile(members: Member[], workspace: WorkspaceInfo): Cou
   const snapshot = holdsSnapshot(members);
   return {
     config: snapshot ? { ...councilConfig, seatCount } : neutralConfig(seatCount, workspace),
-    rules: voteRules ? savedRules(seatCount, voteRules) : inferredRules(seatCount),
+    rules: actionRulesFor(voteRules, seatCount),
     procedure: voteRules
       ? { recusal: voteRules.recusal, tieBreak: voteRules.tieBreak }
       : DEFAULT_PROCEDURE,

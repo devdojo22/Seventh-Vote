@@ -13,8 +13,8 @@ export const MEMPHIS_SNAPSHOT_MEMBER_SLUGS: readonly string[] = [
 export const councilConfig: Omit<CouncilConfig, 'seatCount'> = {
   councilName: 'Memphis City Council',
   termLabel: '2024–27',
-  snapshotLabel: 'Research snapshot · Sep 16, 2026',
-  snapshotNote: 'Runs against the Sep 16 public-record snapshot.',
+  snapshotLabel: 'Research snapshot · Dec 3, 2026',
+  snapshotNote: 'Runs against the Dec 3 public-record snapshot.',
   rulesOfProcedure: {
     id: 'rules-of-procedure',
     name: 'Memphis City Council Rules of Procedure',

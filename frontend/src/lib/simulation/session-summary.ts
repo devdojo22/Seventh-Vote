@@ -222,6 +222,9 @@ export function pivotalFootnote(analysis: SessionAnalysis): string {
 
 export function outreachNote(analysis: SessionAnalysis): string {
   if (analysis.outcome === 'consent') return 'Highest objection risk';
+  if (analysis.outcome === 'unreachable' || analysis.whip.status === 'unreachable') {
+    return 'No conversation can change this result';
+  }
   return analysis.pivot.candidates.length
     ? 'Movability × pivotality'
     : 'Movability; no single-member pivot';
