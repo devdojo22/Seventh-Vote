@@ -22,6 +22,7 @@ import {
   SourceLink,
   Txt,
 } from '@/features/session/report/pdf-kit';
+import { abstainNote } from '@/features/prep/prep-brief';
 import { COLORS, FONT, pdfText, SIZE, styles } from '@/features/session/report/pdf-theme';
 import { citationSourceName } from '@/features/simulation/simulation-citations';
 import { NOT_A_QUOTE } from '@/features/simulation/simulation-text';
@@ -35,6 +36,7 @@ const HEADER_STANCE: Record<StanceLabel, { bg: string; text: string }> = {
   'Strong Oppose': { bg: COLORS.brickBg, text: COLORS.brick },
   'Lean Oppose': { bg: COLORS.brickBg, text: COLORS.brick },
   Undecided: { bg: '#f3f4f6', text: '#4a5966' },
+  Abstain: { bg: COLORS.white, text: '#4a5966' },
   'Lean Support': { bg: COLORS.pineBg, text: COLORS.pine },
   'Strong Support': { bg: COLORS.pineBg, text: COLORS.pine },
 };
@@ -282,6 +284,7 @@ function StatusLine({ report }: { report: PrepReport }) {
 export function PrepReportPdf({ report }: { report: PrepReport }) {
   const { answer } = report;
   const gap = <View style={{ height: 10 }} />;
+  const abstain = abstainNote(answer.stance);
   return (
     <Document
       title={pdfText(`Rehearsal brief — ${answer.memberName}`)}
@@ -319,6 +322,22 @@ export function PrepReportPdf({ report }: { report: PrepReport }) {
           <Txt style={{ fontSize: SIZE.body, color: COLORS.ink, lineHeight: 1.55 }}>
             {answer.reasoning}
           </Txt>
+          {abstain && (
+            <View
+              style={{
+                marginTop: 6,
+                padding: 6,
+                borderWidth: 0.6,
+                borderStyle: 'dashed',
+                borderColor: '#8a97a3',
+                borderRadius: 4,
+              }}
+            >
+              <Txt style={{ fontSize: SIZE.small, color: COLORS.muted, lineHeight: 1.5 }}>
+                {abstain}
+              </Txt>
+            </View>
+          )}
         </BriefCard>
         {gap}
         <View style={{ flexDirection: 'row', gap: 8 }} wrap={false}>

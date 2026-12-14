@@ -2,7 +2,7 @@ import { thresholdExplanation } from '@/lib/simulation/session-summary';
 import type { CouncilConfig } from '@/types/council';
 import type { SessionAnalysis } from '@/types/simulation';
 
-export type ResultNoticeKind = 'drafts' | 'evidence' | 'oneShot' | 'threshold';
+export type ResultNoticeKind = 'drafts' | 'evidence' | 'abstentions' | 'oneShot' | 'threshold';
 
 export interface ResultNotice {
   kind: ResultNoticeKind;
@@ -52,6 +52,18 @@ function evidenceNotice({ evidenceGap }: SessionAnalysis): ResultNotice | null {
   };
 }
 
+export function abstentionNotice({ abstentions }: SessionAnalysis): ResultNotice | null {
+  const n = abstentions.members.length;
+  if (n === 0) return null;
+  return {
+    kind: 'abstentions',
+    title:
+      n === 1 ? 'One member predicted to abstain' : `${String(n)} members predicted to abstain`,
+    body: `${names(abstentions.members)} ${n === 1 ? 'is' : 'are'} expected to be present but vote neither yes nor no. How abstentions count isn’t settled yet: for now ${n === 1 ? 'this member is' : 'they are'} counted like an undecided member, present and not voting yes.`,
+    attention: false,
+  };
+}
+
 export function resultNotices(
   analysis: SessionAnalysis,
   oneShot: CouncilConfig['procedure']['oneShotStakes'],
@@ -60,6 +72,7 @@ export function resultNotices(
   return [
     draftsNotice(analysis),
     evidenceNotice(analysis),
+    abstentionNotice(analysis),
     oneShot && {
       kind: 'oneShot' as const,
       title: oneShot.title,

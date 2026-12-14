@@ -6,6 +6,7 @@ function documentUrl(name: string, value: string | undefined): string | null {
     if (url.protocol === 'https:' || (import.meta.env.DEV && url.protocol === 'http:'))
       return url.href;
   } catch {
+    // Not a valid URL: fall through to the warning below.
   }
   if (import.meta.env.DEV) console.warn(`${name} is not a valid https URL; the link is not shown.`);
   return null;

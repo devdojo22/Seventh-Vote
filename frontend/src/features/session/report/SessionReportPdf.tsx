@@ -304,6 +304,7 @@ function ResultsCard({ report }: { report: SessionReport }) {
 const NOTICE_GLYPHS: Record<ResultNoticeKind, GlyphName> = {
   drafts: 'pencil',
   evidence: 'help',
+  abstentions: 'minus',
   oneShot: 'lock',
   threshold: 'sliders',
 };

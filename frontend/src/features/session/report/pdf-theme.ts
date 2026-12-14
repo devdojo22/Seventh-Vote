@@ -31,11 +31,12 @@ export const COLORS = {
 
 export const STANCE_COLORS: Record<
   StanceLabel,
-  { bg: string; text: string; bar: string; border?: string }
+  { bg: string; text: string; bar: string; border?: string; dashed?: boolean }
 > = {
   'Strong Oppose': { bg: COLORS.brick, text: COLORS.white, bar: COLORS.brick },
   'Lean Oppose': { bg: COLORS.brickBg, text: COLORS.brick, bar: '#d0a39e' },
   Undecided: { bg: COLORS.paper, text: '#566572', bar: '#9ab3c2', border: COLORS.line },
+  Abstain: { bg: COLORS.white, text: '#566572', bar: '#d6c9b1', border: '#8a97a3', dashed: true },
   'Lean Support': { bg: COLORS.pineBg, text: COLORS.pine, bar: '#91b9ad' },
   'Strong Support': { bg: COLORS.pine, text: COLORS.white, bar: COLORS.pine },
 };

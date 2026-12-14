@@ -204,7 +204,7 @@ export function PrepPage() {
         (status.retryable ? (
           <LoadError title={ERROR_TITLE} message={status.message} onRetry={() => void retry()} />
         ) : (
-          <Callout title={ERROR_TITLE}>
+          <Callout title={status.title ?? ERROR_TITLE}>
             <span role="alert">{status.message}</span>
           </Callout>
         ))}

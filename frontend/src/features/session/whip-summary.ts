@@ -18,6 +18,7 @@ const GROUP_STANCE: Record<Direction, Record<Exclude<WhipGroup, 'notVoting'>, St
     firm: 'Strong Support',
     leaning: 'Lean Support',
     undecided: 'Undecided',
+    abstaining: 'Abstain',
     leaningAgainst: 'Lean Oppose',
     firmAgainst: 'Strong Oppose',
   },
@@ -25,6 +26,7 @@ const GROUP_STANCE: Record<Direction, Record<Exclude<WhipGroup, 'notVoting'>, St
     firm: 'Strong Oppose',
     leaning: 'Lean Oppose',
     undecided: 'Undecided',
+    abstaining: 'Abstain',
     leaningAgainst: 'Lean Support',
     firmAgainst: 'Strong Support',
   },
@@ -47,6 +49,8 @@ function groupLabel(group: WhipGroup, direction: Direction): string {
       return `Leaning ${side.with}`;
     case 'undecided':
       return 'Undecided';
+    case 'abstaining':
+      return 'Abstaining';
     case 'leaningAgainst':
       return `Leaning ${side.against}`;
     case 'firmAgainst':
@@ -57,13 +61,15 @@ function groupLabel(group: WhipGroup, direction: Direction): string {
 }
 
 export function whipGroups({ whip, direction }: SessionAnalysis): WhipGroupView[] {
-  return WHIP_GROUPS.map((key) => ({
-    key,
-    label: groupLabel(key, direction),
-    stance: key === 'notVoting' ? null : GROUP_STANCE[direction][key],
-    rows: whip.groups[key],
-    countsTowardGoal: key === 'notVoting' && whip.structural > 0,
-  }));
+  return WHIP_GROUPS.filter((key) => key !== 'abstaining' || whip.groups.abstaining.length > 0).map(
+    (key) => ({
+      key,
+      label: groupLabel(key, direction),
+      stance: key === 'notVoting' ? null : GROUP_STANCE[direction][key],
+      rows: whip.groups[key],
+      countsTowardGoal: key === 'notVoting' && whip.structural > 0,
+    }),
+  );
 }
 
 export interface WhipStat {
@@ -133,7 +139,7 @@ export function showsFlipPath({ whip }: SessionAnalysis): boolean {
 }
 
 const METHOD_NOTE =
-  'Secured counts firm votes only; likely adds leaning members. The flip path takes undecided members first, then those leaning against, most movable first. Movability is a prioritization aid, not a probability.';
+  'Secured counts firm votes only; likely adds leaning members. The flip path takes undecided and abstaining members first, then those leaning against, most movable first. For now, abstaining members are counted like undecided ones. Movability is a prioritization aid, not a probability.';
 
 export function whipFootnote(analysis: SessionAnalysis): string {
   const note = structuralNote(analysis);

@@ -4,6 +4,7 @@ import { ResponseContractError } from '@/lib/api/http';
 import { stanceScore } from '@/lib/simulation/member-rows';
 import type { Member } from '@/types/member';
 import {
+  ABSTAIN,
   WHIP_GROUPS,
   type ActionRule,
   type MemberRow,
@@ -64,7 +65,9 @@ function tallySegments(
   memberCount: number,
 ): TallySegment[] {
   const share = (n: number) => (memberCount ? (n / memberCount) * 100 : 0);
-  const segments: TallySegment[] = STANCES.map((stance) => ({
+  const segments: TallySegment[] = STANCES.filter(
+    (stance) => stance.label !== ABSTAIN || tally[ABSTAIN] > 0,
+  ).map((stance) => ({
     key: stance.label,
     label: stance.label,
     count: tally[stance.label],
@@ -150,6 +153,10 @@ export function toSessionAnalysis(
     evidenceGap: {
       members: server.evidenceGap.members.map(presentRow),
       decisive: server.evidenceGap.decisive,
+    },
+    abstentions: {
+      members: server.abstentions.members.map(presentRow),
+      rule: server.abstentions.rule,
     },
     quorum: server.quorum,
     whip: { ...server.whip, groups, flipPath: server.whip.flipPath.map(presentRow) },

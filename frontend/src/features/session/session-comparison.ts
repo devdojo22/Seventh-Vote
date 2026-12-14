@@ -22,6 +22,7 @@ export const ACTUAL_VOTE_LABELS: Record<ActualVote, string> = {
 export const PREDICTED_VOTE_LABELS: Record<PredictedVote, string> = {
   yes: 'Yes',
   no: 'No',
+  abstain: 'Abstain',
   undecided: 'Undecided',
   absent: 'Absent',
   recused: 'Recused',

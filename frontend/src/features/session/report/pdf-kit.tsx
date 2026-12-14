@@ -34,7 +34,7 @@ export function Txt({ children, style }: { children: string; style?: PdfStyle })
   );
 }
 
-export type GlyphName = 'alert' | 'pencil' | 'help' | 'lock' | 'sliders' | 'check';
+export type GlyphName = 'alert' | 'pencil' | 'help' | 'lock' | 'sliders' | 'check' | 'minus';
 
 const STROKE = {
   strokeWidth: 2,
@@ -87,19 +87,26 @@ export function Glyph({
         </>
       )}
       {name === 'check' && <Path {...s} d="m5 12.5 4.5 4.5L19 7.5" />}
+      {name === 'minus' && (
+        <>
+          <Circle {...s} cx={12} cy={12} r={9} />
+          <Path {...s} d="M8 12h8" />
+        </>
+      )}
     </Svg>
   );
 }
 
 
 export function StancePill({ stance }: { stance: StanceLabel }) {
-  const { bg, text, border } = STANCE_COLORS[stance];
+  const { bg, text, border, dashed } = STANCE_COLORS[stance];
   return (
     <Txt
       style={[
         styles.pill,
         { backgroundColor: bg, color: text },
         border ? { borderWidth: 0.6, borderColor: border } : {},
+        dashed ? { borderStyle: 'dashed' } : {},
       ]}
     >
       {stance}
