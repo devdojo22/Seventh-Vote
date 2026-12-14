@@ -13,6 +13,8 @@ const API_ERROR_CODES = [
   'status_unchanged',
   'simulation_failed',
   'llm_not_configured',
+  'ai_credits_exhausted',
+  'retry_not_available',
 ] as const;
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
 

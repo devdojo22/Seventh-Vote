@@ -3,6 +3,7 @@ import { withAccessToken } from '@/features/auth/auth-session';
 import { apiRequest, ResponseContractError } from '@/lib/api/http';
 import { SIMULATION_BASES } from '@/types/dossier';
 import {
+  ABSTAIN,
   ACTUAL_VOTES,
   COMPARISON_RESULTS,
   CONFIDENCES,
@@ -10,6 +11,7 @@ import {
   EVIDENCE_PIECE_KINDS,
   FISCAL_IMPACTS,
   ITEM_OUTCOMES,
+  MEMBER_FAILURE_CODES,
   PREDICTED_VOTES,
   SESSION_OUTCOMES,
   SIMULATION_RUN_STATUSES,
@@ -140,10 +142,12 @@ const whipSchema = z.object({
   cushion: count,
   status: z.enum(WHIP_STATUSES),
   groups: z.object(
-    Object.fromEntries(WHIP_GROUPS.map((group) => [group, memberIds])) as Record<
-      WhipGroup,
-      typeof memberIds
-    >,
+    Object.fromEntries(
+      WHIP_GROUPS.map((group) => [
+        group,
+        group === 'abstaining' ? memberIds.default([]) : memberIds,
+      ]),
+    ) as Record<WhipGroup, typeof memberIds>,
   ),
   flipPath: memberIds,
 });
@@ -160,7 +164,9 @@ const analysisSchema = z.object({
   present: count,
   notVoting: count,
   tally: z.object({
-    ...Object.fromEntries(STANCE_LABELS.map((label) => [label, count])),
+    ...Object.fromEntries(
+      STANCE_LABELS.map((label) => [label, label === ABSTAIN ? count.default(0) : count]),
+    ),
     notVoting: count,
   } as Record<StanceLabel | 'notVoting', typeof count>),
   breakdown: z.object({ solid: count, persuadable: count, counter: count }),
@@ -172,9 +178,22 @@ const analysisSchema = z.object({
   consentObjectors: memberIds,
   movability: z.record(z.string(), count),
   evidenceGap: z.object({ members: memberIds, decisive: z.boolean() }),
+  abstentions: z
+    .object({ members: memberIds, rule: z.string() })
+    .default({ members: [], rule: 'pending' }),
   order: memberIds,
 });
 export type ServerSessionAnalysis = z.infer<typeof analysisSchema>;
+
+const failureSchema = z.object({
+  memberId: z.guid(),
+  memberName: z.string(),
+  memberSlug: z.string(),
+  versionNo: z.number().int().positive(),
+  code: z.enum(MEMBER_FAILURE_CODES),
+  error: z.string(),
+});
+export type SimulationFailure = z.infer<typeof failureSchema>;
 
 const runSchema = z.object({
   id: z.guid(),
@@ -184,6 +203,7 @@ const runSchema = z.object({
   error: z.string(),
   agenda: agendaSchema,
   answers: z.array(answerSchema),
+  failures: z.array(failureSchema),
   voteRules: voteRulesSchema.nullable(),
   attendance: z.record(z.string(), z.enum(['absent', 'recused'])).nullable(),
   analysis: analysisSchema.nullable(),
@@ -308,11 +328,23 @@ export type SessionRun = SimulationRun & {
   analysis: ServerSessionAnalysis;
 };
 
+export type SessionOutcome =
+  { state: 'done'; run: SessionRun } | { state: 'partial'; run: SimulationRun };
+
+export function sessionOutcome(run: SimulationRun): SessionOutcome {
+  // With no failures, every member answered but the server couldn't count the vote: a retry counts it again.
+  if (run.status === 'partial') return { state: 'partial', run };
+  if (run.status !== 'done' || !run.analysis || !run.attendance) {
+    throw new ResponseContractError('A session run came back without its vote analysis');
+  }
+  return { state: 'done', run: { ...run, analysis: run.analysis, attendance: run.attendance } };
+}
+
 export async function runSession(
   agenda: SimulationAgenda,
   { present, attendance, actionRule }: SessionRequest,
   { signal }: RequestOptions = {},
-): Promise<SessionRun> {
+): Promise<SessionOutcome> {
   const run = await withAccessToken((bearer) =>
     apiRequest(SIMULATIONS, {
       method: 'POST',
@@ -322,10 +354,23 @@ export async function runSession(
       signal,
     }),
   );
-  if (!run.analysis || !run.attendance) {
-    throw new ResponseContractError('A session run came back without its vote analysis');
-  }
-  return { ...run, analysis: run.analysis, attendance: run.attendance };
+  return sessionOutcome(run);
+}
+
+
+export async function retrySession(
+  runId: string,
+  { signal }: RequestOptions = {},
+): Promise<SessionOutcome> {
+  const run = await withAccessToken((bearer) =>
+    apiRequest(`${SIMULATIONS}/${encodeURIComponent(runId)}/retry`, {
+      method: 'POST',
+      bearer,
+      schema: runSchema,
+      signal,
+    }),
+  );
+  return sessionOutcome(run);
 }
 
 const comparisonSchema = z.object({
@@ -349,6 +394,7 @@ const comparisonSchema = z.object({
   predicted: z.object({
     yes: count,
     no: count,
+    abstain: count.default(0),
     undecided: count,
     outcome: z.enum(ITEM_OUTCOMES),
   }),

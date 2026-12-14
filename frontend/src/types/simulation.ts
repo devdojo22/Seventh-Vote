@@ -42,16 +42,29 @@ export const STANCE_LABELS = [
   'Strong Oppose',
   'Lean Oppose',
   'Undecided',
+  'Abstain',
   'Lean Support',
   'Strong Support',
 ] as const;
 export type StanceLabel = (typeof STANCE_LABELS)[number];
+export const ABSTAIN = 'Abstain' satisfies StanceLabel;
 
 export const CONFIDENCES = ['High', 'Medium', 'Low'] as const;
 export type Confidence = (typeof CONFIDENCES)[number];
 
-export const SIMULATION_RUN_STATUSES = ['running', 'done', 'failed'] as const;
+export const SIMULATION_RUN_STATUSES = ['running', 'done', 'partial', 'failed'] as const;
 export type SimulationRunStatus = (typeof SIMULATION_RUN_STATUSES)[number];
+
+export const MEMBER_FAILURE_CODES = [
+  'ai_credits_exhausted',
+  'ai_provider_error',
+  'ai_timeout',
+  'ai_invalid_response',
+  'server_error',
+  // The member's dossier version is gone: no retry can ask them, the session must be run again.
+  'version_unavailable',
+] as const;
+export type MemberFailureCode = (typeof MEMBER_FAILURE_CODES)[number];
 
 export const EVIDENCE_PIECE_KINDS = [
   'key_record',
@@ -145,6 +158,7 @@ export const WHIP_GROUPS = [
   'firm',
   'leaning',
   'undecided',
+  'abstaining',
   'leaningAgainst',
   'firmAgainst',
   'notVoting',
@@ -190,6 +204,7 @@ export interface SessionAnalysis {
   lobby: PresentMemberRow[];
   consentObjectors: PresentMemberRow[];
   evidenceGap: EvidenceGap;
+  abstentions: Abstentions;
   quorum: Quorum | null;
   whip: WhipCount;
   movability: Readonly<Record<MemberId, number>>;
@@ -198,6 +213,11 @@ export interface SessionAnalysis {
 export interface EvidenceGap {
   members: PresentMemberRow[];
   decisive: boolean;
+}
+
+export interface Abstentions {
+  members: PresentMemberRow[];
+  rule: string;
 }
 
 export interface Citation {
@@ -236,7 +256,7 @@ export interface StanceDefinition {
 export const ACTUAL_VOTES = ['yes', 'no', 'abstain', 'absent', 'recused'] as const;
 export type ActualVote = (typeof ACTUAL_VOTES)[number];
 
-export const PREDICTED_VOTES = ['yes', 'no', 'undecided', 'absent', 'recused'] as const;
+export const PREDICTED_VOTES = ['yes', 'no', 'abstain', 'undecided', 'absent', 'recused'] as const;
 export type PredictedVote = (typeof PREDICTED_VOTES)[number];
 
 export const COMPARISON_RESULTS = [
@@ -275,7 +295,7 @@ export interface SessionComparison {
     attendanceChanged: number;
     accuracy: number | null;
   };
-  predicted: { yes: number; no: number; undecided: number; outcome: ItemOutcome };
+  predicted: { yes: number; no: number; abstain: number; undecided: number; outcome: ItemOutcome };
   actual: Record<ActualVote, number> & {
     present: number;
     threshold: Threshold;
