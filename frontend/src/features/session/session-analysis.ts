@@ -1,7 +1,6 @@
 import { STANCES } from '@/data/stances';
 import type { SessionRun } from '@/features/simulation/simulation-api';
 import { ResponseContractError } from '@/lib/api/http';
-import { stanceScore } from '@/lib/simulation/member-rows';
 import type { Member } from '@/types/member';
 import {
   ABSTAIN,
@@ -37,7 +36,6 @@ function memberRows(run: SessionRun, members: readonly Member[]): Map<string, Me
         member,
         participation: 'present',
         stance: answer.stance,
-        score: stanceScore(answer.stance),
         confidence: answer.confidence,
         answer,
       });
@@ -46,7 +44,6 @@ function memberRows(run: SessionRun, members: readonly Member[]): Map<string, Me
         member,
         participation,
         stance: null,
-        score: 0,
         confidence: null,
         answer: null,
       });

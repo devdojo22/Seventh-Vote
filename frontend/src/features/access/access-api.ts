@@ -110,11 +110,47 @@ const savedVoteProcedureSchema = voteRulesSchema.pick({
 });
 export type SavedVoteProcedure = z.infer<typeof savedVoteProcedureSchema>;
 
+/** Display text around this workspace's simulations; an empty string means "not set". */
+const councilProfileSchema = z.object({
+  termLabel: z.string(),
+  snapshotLabel: z.string(),
+  snapshotNote: z.string(),
+  rulesOfProcedure: z.object({ name: z.string(), url: z.string(), label: z.string() }).nullable(),
+  procedure: z.object({
+    oneShotStakes: z.object({ title: z.string(), body: z.string() }).nullable(),
+    committeeReferralHint: z.string(),
+    committeeChairHint: z.string(),
+    attendanceNote: z.string(),
+    consentNote: z.string(),
+  }),
+  research: z.object({ sourceCaveats: z.array(z.string()), knownLimitations: z.string() }),
+});
+export type CouncilProfileSettings = z.infer<typeof councilProfileSchema>;
+
+/** Same limits as the auth service (workspace.validation.ts). */
+export const COUNCIL_PROFILE_LIMITS = {
+  termLabel: 40,
+  snapshotLabel: 80,
+  snapshotNote: 200,
+  documentName: 200,
+  documentUrl: 500,
+  documentLabel: 200,
+  oneShotTitle: 80,
+  oneShotBody: 600,
+  hint: 300,
+  note: 600,
+  sourceCaveat: 300,
+  sourceCaveats: 10,
+  knownLimitations: 1000,
+} as const;
+
 const workspaceSettingsSchema = z.object({
   workspaceId: z.guid(),
   name: z.string(),
   voteRules: voteRulesSchema.nullable(),
   voteProcedure: savedVoteProcedureSchema,
+  // Optional so an auth service without migration 0020 still loads: no profile, neutral text.
+  councilProfile: councilProfileSchema.nullable().default(null),
   canConfigure: z.boolean(),
   updatedAt: z.iso.datetime({ offset: true }),
 });
@@ -142,6 +178,23 @@ export async function updateVoteRules(
       method: 'PUT',
       bearer,
       body: { voteRules },
+      schema: workspaceSettingsSchema,
+    }),
+  );
+  useCouncilStore.getState().markStale();
+  return settings;
+}
+
+/** null clears the profile. */
+export async function updateCouncilProfile(
+  workspaceId: string,
+  councilProfile: CouncilProfileSettings | null,
+): Promise<WorkspaceSettings> {
+  const settings = await withAccessToken((bearer) =>
+    apiRequest(`${workspacePath(workspaceId)}/council-profile`, {
+      method: 'PUT',
+      bearer,
+      body: { councilProfile },
       schema: workspaceSettingsSchema,
     }),
   );

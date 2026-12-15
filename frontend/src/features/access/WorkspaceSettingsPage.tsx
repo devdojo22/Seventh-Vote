@@ -30,6 +30,7 @@ import {
   type WorkspaceSettings,
 } from './access-api';
 import { describeAccessError } from './access-errors';
+import { CouncilProfileForm } from './CouncilProfileForm';
 import {
   describeThreshold,
   newActionRow,
@@ -478,7 +479,7 @@ export function WorkspaceSettingsPage() {
       <PageHeader
         eyebrow="Workspace settings"
         title={loaded.state === 'ready' ? loaded.settings.name : 'Vote rules'}
-        description="How this council votes: the size of the body, the quorum, and the votes each kind of item needs. Each workspace has its own rules."
+        description="How this council votes: the size of the body, the quorum, and the votes each kind of item needs, plus the text shown around its simulations. Each workspace has its own."
       />
 
       {loaded.state === 'loading' && <Loader label="Loading settings…" />}
@@ -489,11 +490,20 @@ export function WorkspaceSettingsPage() {
         <>
           <RulesSummary settings={loaded.settings} />
           {loaded.settings.canConfigure && (
-            <VoteRulesForm
-              key={loaded.settings.updatedAt}
-              settings={loaded.settings}
-              onSaved={(settings) => setLoaded({ state: 'ready', settings })}
-            />
+            <>
+              {/* Each form is keyed on its own saved data, not updatedAt (which both saves change): saving one
+                  resets that form to what was saved and leaves the other's unsaved edits alone. */}
+              <VoteRulesForm
+                key={JSON.stringify([loaded.settings.voteRules, loaded.settings.voteProcedure])}
+                settings={loaded.settings}
+                onSaved={(settings) => setLoaded({ state: 'ready', settings })}
+              />
+              <CouncilProfileForm
+                key={JSON.stringify(loaded.settings.councilProfile)}
+                settings={loaded.settings}
+                onSaved={(settings) => setLoaded({ state: 'ready', settings })}
+              />
+            </>
           )}
           <CouncilLeadershipSection canConfigure={loaded.settings.canConfigure} />
         </>

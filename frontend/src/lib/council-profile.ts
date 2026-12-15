@@ -1,6 +1,8 @@
-import { councilConfig, MEMPHIS_SNAPSHOT_MEMBER_SLUGS } from '@/data/council';
-import { SESSION_DEFAULTS } from '@/data/session-defaults';
-import type { ActionVoteRule, VoteRules } from '@/features/access/access-api';
+import type {
+  ActionVoteRule,
+  CouncilProfileSettings,
+  VoteRules,
+} from '@/features/access/access-api';
 import { DEFAULT_PROCEDURE, fractionOf } from '@/lib/simulation/thresholds';
 import type { CouncilConfig } from '@/types/council';
 import type { Member } from '@/types/member';
@@ -13,7 +15,6 @@ export interface CouncilProfile {
   rules: ActionRule[];
   procedure: VoteProcedure;
   sessionDefaults: SessionDefaults;
-  snapshot: boolean;
 }
 
 type SavedVoteRules = Pick<
@@ -24,18 +25,15 @@ type SavedVoteRules = Pick<
 export interface WorkspaceInfo {
   name: string;
   voteRules: SavedVoteRules | null;
+  /** The workspace's own display text, from the auth service; null: neutral text. */
+  councilProfile: CouncilProfileSettings | null;
 }
 
-const SNAPSHOT_MEMBER_IDS = new Set(MEMPHIS_SNAPSHOT_MEMBER_SLUGS);
-
-export function holdsSnapshot(members: Member[]): boolean {
-  return members.some((m) => SNAPSHOT_MEMBER_IDS.has(m.id));
-}
-
-const NEUTRAL_SESSION_DEFAULTS: SessionDefaults = {
+// Every workspace starts from an empty agenda item: no council's own item is built in.
+const SESSION_DEFAULTS: SessionDefaults = {
   title: '',
   desc: '',
-  category: SESSION_DEFAULTS.category,
+  category: 'economic_development_pilots',
   ask: 'Approval',
   actionType: 'ordinary',
   fiscal: 'neutral',
@@ -150,38 +148,56 @@ export function actionRulesFor(voteRules: SavedVoteRules | null, seatCount: numb
   return voteRules ? savedRules(seatCount, voteRules) : inferredRules(seatCount);
 }
 
-function neutralConfig(seatCount: number, workspace: WorkspaceInfo): CouncilConfig {
+export const NEUTRAL_COUNCIL_TEXT = {
+  snapshotLabel: 'Workspace dossiers',
+  snapshotNote: 'Runs against this workspace’s dossiers.',
+  attendanceNote:
+    'Absent and recused members are excluded from “majority present” math. Full-membership thresholds stay fixed.',
+  consentNote:
+    'Any one member may pull an item from consent for normal handling. Focus on objection risk, not a passage count.',
+} as const;
+
+/** Text the workspace left empty falls back to the neutral wording. */
+function orNeutral(text: string | undefined, neutral: string): string {
+  return text?.trim() ? text : neutral;
+}
+
+export function councilConfigFor(seatCount: number, workspace: WorkspaceInfo): CouncilConfig {
+  const profile = workspace.councilProfile;
+  const rules = profile?.rulesOfProcedure ?? null;
   return {
     councilName: workspace.name,
     seatCount,
-    termLabel: '',
-    snapshotLabel: 'Workspace dossiers',
-    snapshotNote: 'Runs against this workspace’s dossiers.',
-    rulesOfProcedure: null,
+    termLabel: profile?.termLabel ?? '',
+    snapshotLabel: orNeutral(profile?.snapshotLabel, NEUTRAL_COUNCIL_TEXT.snapshotLabel),
+    snapshotNote: orNeutral(profile?.snapshotNote, NEUTRAL_COUNCIL_TEXT.snapshotNote),
+    rulesOfProcedure: rules && { id: 'rules-of-procedure', ...rules },
     procedure: {
-      oneShotStakes: null,
-      committeeReferralHint: '',
-      committeeChairHint: '',
-      attendanceNote:
-        'Absent and recused members are excluded from “majority present” math. Full-membership thresholds stay fixed.',
-      consentNote:
-        'Any one member may pull an item from consent for normal handling. Focus on objection risk, not a passage count.',
+      oneShotStakes: profile?.procedure.oneShotStakes ?? null,
+      committeeReferralHint: profile?.procedure.committeeReferralHint ?? '',
+      committeeChairHint: profile?.procedure.committeeChairHint ?? '',
+      attendanceNote: orNeutral(
+        profile?.procedure.attendanceNote,
+        NEUTRAL_COUNCIL_TEXT.attendanceNote,
+      ),
+      consentNote: orNeutral(profile?.procedure.consentNote, NEUTRAL_COUNCIL_TEXT.consentNote),
     },
-    research: { sourceCaveats: [], knownLimitations: '' },
+    research: {
+      sourceCaveats: profile?.research.sourceCaveats ?? [],
+      knownLimitations: profile?.research.knownLimitations ?? '',
+    },
   };
 }
 
 export function councilProfile(members: Member[], workspace: WorkspaceInfo): CouncilProfile {
   const { voteRules } = workspace;
   const seatCount = voteRules?.bodySize ?? members.length;
-  const snapshot = holdsSnapshot(members);
   return {
-    config: snapshot ? { ...councilConfig, seatCount } : neutralConfig(seatCount, workspace),
+    config: councilConfigFor(seatCount, workspace),
     rules: actionRulesFor(voteRules, seatCount),
     procedure: voteRules
       ? { recusal: voteRules.recusal, tieBreak: voteRules.tieBreak }
       : DEFAULT_PROCEDURE,
-    sessionDefaults: snapshot ? SESSION_DEFAULTS : NEUTRAL_SESSION_DEFAULTS,
-    snapshot,
+    sessionDefaults: SESSION_DEFAULTS,
   };
 }

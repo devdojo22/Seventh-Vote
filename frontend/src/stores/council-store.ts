@@ -23,7 +23,7 @@ interface CouncilState extends Omit<CouncilProfile, 'config' | 'rules'> {
 }
 
 const EMPTY = {
-  ...councilProfile([], { name: '', voteRules: null }),
+  ...councilProfile([], { name: '', voteRules: null, councilProfile: null }),
   members: [],
   membersById: {},
 };

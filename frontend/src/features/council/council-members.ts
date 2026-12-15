@@ -107,7 +107,11 @@ function byDistrict(a: Member, b: Member): number {
 
 async function workspaceInfo(workspaceId: string): Promise<WorkspaceInfo> {
   const settings = await getWorkspaceSettings(workspaceId);
-  return { name: settings.name, voteRules: settings.voteRules };
+  return {
+    name: settings.name,
+    voteRules: settings.voteRules,
+    councilProfile: settings.councilProfile,
+  };
 }
 
 export interface CouncilData {

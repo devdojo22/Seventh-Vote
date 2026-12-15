@@ -37,7 +37,6 @@ export type Priority = (typeof PRIORITIES)[number];
 export const ATTENDANCE_STATUSES = ['present', 'absent', 'recused'] as const;
 export type AttendanceStatus = (typeof ATTENDANCE_STATUSES)[number];
 
-export type StanceScore = -2 | -1 | 0 | 1 | 2;
 export const STANCE_LABELS = [
   'Strong Oppose',
   'Lean Oppose',
@@ -99,14 +98,12 @@ export type MemberRow = {
   | {
       participation: 'present';
       stance: StanceLabel;
-      score: StanceScore;
       confidence: Confidence;
       answer: SimulationAnswer;
     }
   | {
       participation: Exclude<AttendanceStatus, 'present'>;
       stance: null;
-      score: 0;
       confidence: null;
       answer: null;
     }
@@ -247,7 +244,6 @@ export type ActionRule = RuleBase &
   );
 
 export interface StanceDefinition {
-  score: StanceScore;
   label: StanceLabel;
   pillClass: string;
   barClass: string;
