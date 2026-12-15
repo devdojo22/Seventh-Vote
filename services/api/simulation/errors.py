@@ -3,6 +3,8 @@
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
+from ai.llm import AI_CREDITS_EXHAUSTED
+
 
 class LlmNotConfigured(APIException):
     """503: the server has no ANTHROPIC_API_KEY."""
@@ -23,3 +25,26 @@ class SimulationFailed(APIException):
     def __init__(self, run):
         super().__init__(run.error or None)
         self.details = {"runId": str(run.id)}
+
+
+class AiCreditsExhausted(SimulationFailed):
+    """503: the Anthropic account is out of credits or at its spend limit (ai.llm.out_of_credits). The message
+    names the support email; trying again won't help until credits are added."""
+
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_code = AI_CREDITS_EXHAUSTED
+
+
+class RetryNotAvailable(APIException):
+    """409: the run has no failed members to ask again, or a retry of it is already running."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "This run has no failed members to retry."
+    default_code = "retry_not_available"
+
+
+def run_failed(run):
+    """The error for a failed run: AiCreditsExhausted when it ran out of credits, else SimulationFailed."""
+    if getattr(run, "failure_code", None) == AI_CREDITS_EXHAUSTED:
+        return AiCreditsExhausted(run)
+    return SimulationFailed(run)

@@ -15,6 +15,7 @@ from council.models import (
     VoiceQuote,
 )
 from council.simulation_version import simulation_version
+from simulation.voting import member_facts
 
 STANCE_LABELS = ["support", "lean_support", "neutral", "lean_oppose", "oppose", "unknown"]
 
@@ -261,6 +262,15 @@ class CouncilMemberSerializer(serializers.Serializer):
     member = MemberSerializer(source="dossier.member", read_only=True)
     basis = serializers.CharField(read_only=True)
     version = DossierVersionSerializer(read_only=True)
+
+    def to_representation(self, chosen):
+        """Adds the record depth and mayor posture the simulator itself uses (simulation.voting.member_facts),
+        so the frontend shows them instead of working them out again."""
+        data = super().to_representation(chosen)
+        facts = member_facts(chosen.version)
+        data["recordDepth"] = {"label": facts.record_depth, "percent": facts.record_percent}
+        data["mayorPosture"] = facts.mayor_posture
+        return data
 
 
 class MemberUpdateSerializer(serializers.ModelSerializer):

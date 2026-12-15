@@ -155,13 +155,17 @@ def _current_access(token: str) -> dict:
     )
     try:
         with urlopen(request, timeout=AUTH_ACCESS_TIMEOUT_SECONDS) as response:
-            return json.load(response)
+            account = json.load(response)
     except HTTPError as error:
         if error.code == status.HTTP_401_UNAUTHORIZED:
             raise AuthenticationFailed("Invalid or expired token")
         raise AuthServiceUnavailable()
     except (URLError, TimeoutError, ValueError):
         raise AuthServiceUnavailable()
+    
+    if not isinstance(account, dict):
+        raise AuthServiceUnavailable()
+    return account
 
 
 class AuthServiceJWTAuthentication(BaseAuthentication):

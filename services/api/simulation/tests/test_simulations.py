@@ -357,7 +357,8 @@ class SimulationDetailTests(APITestCase):
     def make_run(self, workspace_id):
         return SimulationRun.objects.create(
             workspace_id=workspace_id, run_by=uuid.uuid4(), agenda=AGENDA, status="done",
-            answers=[{**CLAUDE_ANSWER, "memberSlug": "dana-data"}],
+            # Saved answers always carry their dossier version (simulation.services).
+            answers=[{**CLAUDE_ANSWER, "memberSlug": "dana-data", "dossierVersionId": str(uuid.uuid4())}],
         )
 
     def get(self, run_id, user):

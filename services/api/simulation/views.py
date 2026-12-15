@@ -9,15 +9,15 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from core.permissions import HasWorkspacePermission
 from council.models import Dossier
-from simulation.errors import LlmNotConfigured, SimulationFailed
+from simulation.errors import LlmNotConfigured, RetryNotAvailable, run_failed
 from simulation.models import SimulationRun
 from simulation.history import list_runs
-from simulation.serializers import AgendaSerializer
-from simulation.services import run_simulation
+from simulation.serializers import AgendaSerializer, ThresholdQuerySerializer
+from simulation.services import claim_retry, end_if_cut_off, retry_failed_members, retry_work, run_simulation
 from simulation.snapshot import answers_with_snapshot
 from simulation.voting import (
     ACTUAL_VOTES, ORDINARY_ID, Row, action_rules, compare_votes, procedure_of, quorum_of, rule_or_ordinary,
-    seat_count_for,
+    seat_count_for, threshold_for,
 )
 
 
@@ -29,6 +29,11 @@ def run_to_json(run):
         "error": run.error,
         "agenda": run.agenda,
         "answers": answers_with_snapshot(run),
+        # M4: the members pitched who have no answer, and why (status "partial", or "failed").
+        "failures": [
+            {key: failure[key] for key in ("memberId", "memberName", "memberSlug", "versionNo", "code", "error")}
+            for failure in run.failures or []
+        ],
         "voteRules": run.vote_rules,
         "attendance": run.attendance,
         "analysis": run.analysis,
@@ -108,8 +113,12 @@ class SimulationCreateView(APIView):
     attendance count as absent; a session with nobody present is counted without calling Claude. A Prep run
     (members named, no attendance) has "analysis": null. Members in the analysis are named by member UUID.
 
-    Needs runRehearsals. Returns the saved run (201) when every member answered.
-    Errors use the standard body: 502 simulation_failed (details.runId), 503 llm_not_configured.
+    Needs runRehearsals. Returns the saved run (201) when at least one member answered: status "done" when every
+    member did, "partial" when some have no answer ("failures" lists them and why; a session's "analysis" is null
+    until they answer, see POST /api/simulations/{id}/retry), or when every member of a session answered but its
+    vote couldn't be counted (no failures; a retry counts it). When no member answered, errors use the standard
+    body: 502 simulation_failed (details.runId), 503 ai_credits_exhausted (out of AI credits or at the spend
+    limit; details.runId). 503 llm_not_configured when the server has no API key.
 
     GET /api/simulations?kind=prep&member=jerri-green&limit=20&before=<next>
     The saved runs of the caller's workspace, newest first (see simulation.history.list_runs). Needs viewResults."""
@@ -192,9 +201,77 @@ class SimulationCreateView(APIView):
             attendance=attendance,
             action_rule=action_rule,
         )
-        if run.status != SimulationRun.Status.DONE:
-            raise SimulationFailed(run)
+        if run.status == SimulationRun.Status.FAILED:
+            raise run_failed(run)
         return Response(run_to_json(run), status=status.HTTP_201_CREATED)
+
+
+class ThresholdView(APIView):
+    """GET /api/simulations/threshold?present=9&recused=1&actionRule=censure  (M6)
+
+    The threshold a session with this attendance would be counted against: the same threshold_for() result a
+    session run's analysis gets, from the workspace's vote rules and seats. For the Session form's preview, so the
+    frontend shows it instead of working it out. `recused` defaults to 0; leaving out `actionRule` means ordinary
+    passage. 400 validation_error for a bad count, more members than seats, or an unknown action type.
+    Needs runRehearsals."""
+
+    permission_classes = [HasWorkspacePermission.of("runRehearsals")]
+
+    def get(self, request):
+        query = ThresholdQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        present, recused = query.validated_data["present"], query.validated_data["recused"]
+        vote_rules = request.user.vote_rules
+        member_count = Dossier.objects.filter(
+            workspace_id=request.user.workspace_id, member__archived_at__isnull=True
+        ).count()
+        seats = seat_count_for(vote_rules, member_count)
+        if present + recused > seats:
+            raise ValidationError({"present": f"Present and recused members ({present + recused}) are more than "
+                                              f"the {seats} seats."})
+        rule_id = _action_rule_id(query.validated_data.get("actionRule"), True, vote_rules, member_count)
+        rule = rule_or_ordinary(action_rules(vote_rules, seats), rule_id)
+        return Response(threshold_for(rule, present, seats, recused=recused, procedure=procedure_of(vote_rules)))
+
+
+class SimulationRetryView(APIView):
+    """POST /api/simulations/{id}/retry  (M4)
+
+    Asks again only the members of a "partial" or "failed" run that have no answer, each from the dossier version
+    the run used for them; the answers already made are kept. Returns the run (200): "done" once every member has
+    answered (a session run then gets its analysis), "partial" if some still have none. When none of them answers
+    and the run has no answers either, the same errors as POST /api/simulations. A session run whose members all
+    answered but whose vote couldn't be counted ("partial", no failures) is only counted again, without Claude.
+    409 retry_not_available when there is nothing a retry can do (no failed members, or only members whose dossier
+    version is gone: "version_unavailable"; a vote that can never be counted; a run cut off with nothing saved,
+    which is then marked failed) or a retry of it is already running. Needs runRehearsals."""
+
+    permission_classes = [HasWorkspacePermission.of("runRehearsals")]
+
+    def post(self, request, run_id):
+        run = get_object_or_404(SimulationRun, id=run_id, workspace_id=request.user.workspace_id)
+        if end_if_cut_off(run):
+            raise RetryNotAvailable(run.error)
+        work = retry_work(run)
+        if work is None and run.status != SimulationRun.Status.RUNNING:
+            if run.failures:  # only members whose dossier version is gone: no retry can ask them
+                raise RetryNotAvailable(
+                    "The members without an answer can't be asked again. Run the session again to count the vote."
+                )
+            if run.status == SimulationRun.Status.FAILED and run.error:  # e.g. a vote that can never be counted
+                raise RetryNotAvailable(run.error)
+            raise RetryNotAvailable()
+        if work == "ask" and not settings.ANTHROPIC_API_KEY:
+            raise LlmNotConfigured()
+        if not claim_retry(run.id, run.workspace_id):
+            if run.status == SimulationRun.Status.RUNNING:
+                raise RetryNotAvailable("This run is already running. Wait for it to finish.")
+            raise RetryNotAvailable()
+        run.refresh_from_db()
+        run = retry_failed_members(run)
+        if run.status == SimulationRun.Status.FAILED:
+            raise run_failed(run)
+        return Response(run_to_json(run))
 
 
 class SimulationDetailView(APIView):

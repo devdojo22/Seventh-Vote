@@ -16,7 +16,15 @@ from dataclasses import dataclass
 
 # ---- stances, asks, rules
 
-STANCE_SCORES = {"Strong Oppose": -2, "Lean Oppose": -1, "Undecided": 0, "Lean Support": 1, "Strong Support": 2}
+ABSTAIN = "Abstain"
+# How a predicted abstention counts (M6, option A): the member is present and does not vote yes. It is in the
+# "majority of members present" count and never a yes vote, so it scores 0 like Undecided. When the ask is to block
+# the item it counts toward the block, as a no would (_blocks_as_abstention), except on a consent item, where only an
+# objection decides. On a full-membership vote nothing else changes: the threshold is out of all seats anyway.
+# Analyses saved before M6 carry "pending": they were counted like Undecided, also when blocking.
+ABSTENTION_RULE = "present"
+STANCE_SCORES = {"Strong Oppose": -2, "Lean Oppose": -1, "Undecided": 0, ABSTAIN: 0, "Lean Support": 1,
+                 "Strong Support": 2}
 # Strongest opposition first, the order of the tally.
 STANCE_ORDER = tuple(STANCE_SCORES)
 
@@ -37,6 +45,7 @@ DEFAULT_PROCEDURE = {"recusal": "excluded", "tieBreak": "fails"}
 # ---- member facts (what the pivotal ranking needs to know about a member)
 
 FULL_RECORD = 16  # record depth: Strong from 16, Moderate from 11, else Thin
+RECORD_BAR_FULL = 20  # the record-depth bar on the member card is full at this score
 MOVABILITY_BASE = {"undecided": 100, "lean": 72, "firm": 35}
 CONFIDENCE_FACTOR = {"High": 0.78, "Medium": 0.9, "Low": 1}
 RECORD_DEPTH_FACTOR = {"Thin": 1.12, "Moderate": 1.06, "Strong": 0.94}
@@ -44,7 +53,6 @@ MAYOR_POSTURE_FACTOR = {"ally": 1.05, "independent": 1, "critic": 0.9}
 OUTREACH_LIMIT = 3
 
 _HTTP_URL = re.compile(r"^https?://")
-_LEADER = re.compile(r"chair|emeritus", re.IGNORECASE)
 _CHAIR = re.compile(r"chair", re.IGNORECASE)
 # A committee role that isn't held now; the same rule as the frontend's primaryRole (lib/members.ts).
 _NOT_A_CURRENT_ROLE = re.compile(r"\b(former|past|previous|outgoing|emeritus|elect|incoming|no role)\b",
@@ -59,10 +67,21 @@ class MemberFacts:
     mayor_relationship: str = ""
     leadership_role: str = ""
     committee_roles: tuple = ()
+    # The council offices held when the run is made, from the workspace's officer terms (council.officers).
+    council_offices: tuple = ()
+
+    @property
+    def record_score(self):
+        return self.key_records + self.issue_topics * 2 + self.sourced_quotes
+
+    @property
+    def record_percent(self):
+        """How full the record-depth bar is, 0-100."""
+        return round(min(100, self.record_score / RECORD_BAR_FULL * 100))
 
     @property
     def record_depth(self):
-        score = self.key_records + self.issue_topics * 2 + self.sourced_quotes
+        score = self.record_score
         if score >= FULL_RECORD:
             return "Strong"
         if score >= 11:
@@ -80,16 +99,19 @@ class MemberFacts:
 
     @property
     def influence(self):
-        """Tie-break weight for council leadership (a chair or emeritus role) and current committee chairs.
-        Committee roles no longer held ("Former chair", "Chair (2023); no role 2025-2026") don't count."""
+        """Tie-break weight for a current council office and current committee chairs. The office comes from the
+        workspace's officer terms, not the free-text leadership role, which also describes past and future roles
+        ("none for 2027 (Chairwoman during 2026)"). Committee roles no longer held ("Former chair", "Chair (2023);
+        no role 2025-2026") don't count."""
         current_chair = any(
             _CHAIR.search(role) and not _NOT_A_CURRENT_ROLE.search(role) for role in self.committee_roles
         )
-        return 2 if _LEADER.search(self.leadership_role) or current_chair else 0
+        return 2 if self.council_offices or current_chair else 0
 
 
-def member_facts(version):
-    """The facts for one DossierVersion, read the way the frontend reads the same dossier (dossierToMember)."""
+def member_facts(version, council_offices=()):
+    """The facts for one DossierVersion, read the way the frontend reads the same dossier (dossierToMember).
+    `council_offices`: the office titles the member holds when the run is made (council.officers)."""
     mayor = version.mayor_alignment if isinstance(version.mayor_alignment, dict) else {}
     has_parts = any(mayor.get(k) for k in ("relationship", "sourceName", "sourceUrl"))
     # Without a relationship or source, the frontend reads the posture from the example text.
@@ -109,6 +131,7 @@ def member_facts(version):
         mayor_relationship=relationship or "",
         leadership_role=version.leadership_role or "None",
         committee_roles=tuple(committees.values()),
+        council_offices=tuple(council_offices),
     )
 
 
@@ -262,12 +285,24 @@ def _goal_score(row, direction):
     return -row.score if direction == "oppose" else row.score
 
 
+def _blocks_as_abstention(row, direction, threshold):
+    """A predicted abstention counts toward a block (ABSTENTION_RULE): it is present and not a yes vote. Not on a
+    consent item, where only an objection removes the item and an abstention is none."""
+    return row.stance == ABSTAIN and direction == "oppose" and threshold["basis"] != "consent"
+
+
+def _on_side(row, direction, threshold):
+    """A present member counted for the requested side: leaning its way, or abstaining when blocking."""
+    return _goal_score(row, direction) > 0 or _blocks_as_abstention(row, direction, threshold)
+
+
 def goal_count(rows, direction, threshold):
-    """The whip count: present members leaning the requested way. When blocking, every seat that can't vote yes
-    counts toward the block: on a full-membership vote that is all seats but the present voters (absent, recused
-    and vacant seats alike, since the threshold is out of all seats); otherwise the present abstentions."""
+    """The whip count: present members leaning the requested way, and when blocking, predicted abstentions (they
+    won't vote yes). When blocking, every seat that can't vote yes also counts toward the block: on a
+    full-membership vote that is all seats but the present voters (absent, recused and vacant seats alike, since the
+    threshold is out of all seats); otherwise the recused members counted as present (threshold["abstentions"])."""
     voting = voting_rows(rows)
-    leaning = sum(1 for r in voting if _goal_score(r, direction) > 0)
+    leaning = sum(1 for r in voting if _on_side(r, direction, threshold))
     if direction != "oppose":
         cannot_vote_yes = 0
     elif threshold["basis"] == "full":
@@ -276,6 +311,22 @@ def goal_count(rows, direction, threshold):
     else:
         cannot_vote_yes = threshold["abstentions"]
     return leaning + cannot_vote_yes
+
+
+def best_count(rows, direction, threshold):
+    """The most the requested side could count with this attendance: the whip count if every present member came
+    over. Only present members can move; absent, recused and vacant seats stay where goal_count puts them."""
+    voting = voting_rows(rows)
+    leaning = sum(1 for r in voting if _on_side(r, direction, threshold))
+    return goal_count(rows, direction, threshold) - leaning + len(voting)
+
+
+def can_reach(rows, direction, threshold, target):
+    """Whether the requested side can still reach the target with this attendance. The one test the outcome, the
+    pivotal analysis and the whip count share, so they never disagree (consent items have no count to reach)."""
+    if threshold["basis"] == "consent":
+        return True
+    return threshold["reachable"] and best_count(rows, direction, threshold) >= target
 
 
 def _js_round(x):
@@ -295,18 +346,22 @@ def movability(row, direction):
 
 def pivotal_analysis(rows, direction, threshold, target):
     """One-member threshold test: "reach" when the requested side is one vote short, "hold" when it is exactly at
-    the target, else "none". Consent items and unreachable thresholds have no pivotal members."""
+    the target, else "none". Consent items and targets that can't be reached with this attendance (can_reach) have
+    no pivotal members. A mode always has candidates: "reach" needs a present member who could still come over,
+    "hold" one whose vote could be lost (when only members who can't vote yes make up the count, nobody can)."""
     count = goal_count(rows, direction, threshold)
-    if threshold["basis"] == "consent" or not threshold["reachable"]:
+    if threshold["basis"] == "consent" or not can_reach(rows, direction, threshold, target):
         return {"goalCount": count, "target": target, "mode": "none", "candidates": []}
     mode = "reach" if count == target - 1 else "hold" if count == target else "none"
     voting = voting_rows(rows)
     if mode == "reach":
-        pool = [r for r in voting if _goal_score(r, direction) <= 0]
+        pool = [r for r in voting if not _on_side(r, direction, threshold)]
     elif mode == "hold":
-        pool = [r for r in voting if _goal_score(r, direction) > 0]
+        pool = [r for r in voting if _on_side(r, direction, threshold)]
     else:
         pool = []
+    if not pool:
+        mode = "none"
     candidates = sorted(
         ((r, movability(r, direction)) for r in pool),
         key=lambda c: (-c[1], -c[0].facts.influence),
@@ -331,7 +386,13 @@ def lobby_ranking(rows, direction, pivot):
 
 # Whip groups by goal score: a member's stance seen from the requested side (+2 firmly with it, -2 firmly against).
 WHIP_GROUPS = {2: "firm", 1: "leaning", 0: "undecided", -1: "leaningAgainst", -2: "firmAgainst"}
-WHIP_GROUP_ORDER = (*WHIP_GROUPS.values(), "notVoting")
+# A predicted abstention has its own group, shown apart from the undecided. It is counted like them, except when
+# blocking, where it counts toward the block (ABSTENTION_RULE).
+WHIP_GROUP_ORDER = ("firm", "leaning", "undecided", "abstaining", "leaningAgainst", "firmAgainst", "notVoting")
+
+
+def _whip_group(row, direction):
+    return "abstaining" if row.stance == ABSTAIN else WHIP_GROUPS[_goal_score(row, direction)]
 
 
 def _by_movability(rows, direction):
@@ -344,31 +405,39 @@ def whip_count(rows, direction, threshold, target):
 
     groups:     member ids per whip group, most movable first (not voting last).
     secured:    members firmly on the requested side.
-    likely:     goalCount, i.e. firm + leaning, plus members who can't vote yes when blocking (structural).
+    likely:     goalCount, i.e. firm + leaning, plus members who can't vote yes when blocking (structural) and,
+                when blocking, the abstaining members (predicted, so likely, not secured).
     needed:     votes still to win to reach the target (0 once reached).
     cushion:    votes to spare above the target (0 when short).
-    flipPath:   the fewest members to win, most movable first: undecided, then leaning against, then firm
-                against. Shorter than `needed` when not enough present members can move.
+    flipPath:   the fewest members to win, most movable first: undecided and abstaining (one list, in movability
+                order; abstaining only when passing, since when blocking they already count), then leaning against,
+                then firm against. Shorter than `needed` when not enough present members can move.
     status:     "secured" (firm votes alone reach the target), "likely" (reached only with leaners),
                 "short" (a flip path closes the gap), "unreachable" (it can't), "consent" (consent item: one
                 objection decides it, there is no count to whip).
     """
     voting = voting_rows(rows)
+    ordered = _by_movability(voting, direction)
     groups = {key: [] for key in WHIP_GROUP_ORDER}
-    for row in _by_movability(voting, direction):
-        groups[WHIP_GROUPS[_goal_score(row, direction)]].append(row)
+    for row in ordered:
+        groups[_whip_group(row, direction)].append(row)
     groups["notVoting"] = [r for r in rows if not r.present]
 
     count = goal_count(rows, direction, threshold)
-    structural = count - len(groups["firm"]) - len(groups["leaning"])
+    blocking_abstentions = sum(1 for r in voting if _blocks_as_abstention(r, direction, threshold))
+    structural = count - len(groups["firm"]) - len(groups["leaning"]) - blocking_abstentions
     secured = len(groups["firm"]) + structural
     needed = max(0, target - count)
-    flippable = groups["undecided"] + groups["leaningAgainst"] + groups["firmAgainst"]
+    # Abstaining members move like undecided ones, so they share the first place in the flip path, unless they
+    # already count toward a block.
+    neutral = [r for r in ordered if _whip_group(r, direction) in ("undecided", "abstaining")
+               and not _on_side(r, direction, threshold)]
+    flippable = neutral + groups["leaningAgainst"] + groups["firmAgainst"]
     flip_path = flippable[:needed]
 
     if threshold["basis"] == "consent":
         status, flip_path = "consent", []
-    elif not threshold["reachable"] or len(flip_path) < needed:
+    elif not can_reach(rows, direction, threshold, target):  # the flip path can't close the gap
         status = "unreachable"
     elif needed:
         status = "short"
@@ -420,11 +489,14 @@ def analyze_session(rows, rule, seat_count, direction, procedure=None, quorum=No
     target = goal_target(threshold, direction)
     count = goal_count(rows, direction, threshold)
     pivot = pivotal_analysis(rows, direction, threshold, target)
+    reachable = can_reach(rows, direction, threshold, target)
 
     outcome = "met" if count >= target else "short"
     if threshold["basis"] == "consent":
         outcome = "consent"
-    if not voting or not threshold["reachable"]:
+    # Unreachable when the rule can't be met at all, or not with these members present (e.g. 7 of 13 needed with
+    # only 6 present): the same test as the pivotal analysis and the whip count.
+    if not voting or not reachable:
         outcome = "unreachable"
     quorum_status = quorum_check(rows, quorum, procedure)
     if quorum_status and not quorum_status["met"]:
@@ -450,14 +522,17 @@ def analyze_session(rows, rule, seat_count, direction, procedure=None, quorum=No
         "tally": counts,
         "breakdown": {
             "solid": counts[solid],
-            "persuadable": counts["Lean Oppose"] + counts["Undecided"] + counts["Lean Support"],
+            "persuadable": counts["Lean Oppose"] + counts["Undecided"] + counts[ABSTAIN] + counts["Lean Support"],
             "counter": counts[counter],
         },
+        # Predicted abstentions, shown as such, and the rule they were counted by (ABSTENTION_RULE).
+        "abstentions": {"members": ids([r for r in voting if r.stance == ABSTAIN]), "rule": ABSTENTION_RULE},
         "pivotal": {
             "mode": pivot["mode"],
             "candidates": [{"memberId": r.member_id, "priority": p} for r, p in pivot["candidates"]],
         },
-        "outreach": ids(lobby_ranking(rows, direction, pivot)),
+        # Nobody to talk to first when no conversation can change the result with this attendance (M5 D3).
+        "outreach": ids(lobby_ranking(rows, direction, pivot)) if reachable else [],
         "consentObjectors": ids(consent_objectors(rows)),
         # 0-100 per present member, toward the requested side: the "Priority" shown for outreach.
         "movability": {r.member_id: movability(r, direction) for r in voting},
@@ -476,10 +551,12 @@ _CAST = ("yes", "no", "abstain")
 
 
 def predicted_vote(row):
-    """What the simulation predicts for the count: "yes" (support), "no" (opposition) or "undecided" (no call);
-    members not voting keep their participation."""
+    """What the simulation predicts for the count: "yes" (support), "no" (opposition), "abstain", or "undecided"
+    (no call); members not voting keep their participation."""
     if not row.present:
         return row.participation
+    if row.stance == ABSTAIN:
+        return "abstain"
     if row.score > 0:
         return "yes"
     if row.score < 0:
@@ -488,7 +565,8 @@ def predicted_vote(row):
 
 
 def _member_result(row, predicted, actual):
-    """match / miss on the count (yes vs not yes: an abstention counts like a no), no_call for undecided,
+    """match / miss on the count (yes vs not yes: an abstention, actual or predicted, counts like a no), no_call
+    for undecided,
     attendance_changed when the member's attendance differs from the session's, not_voting otherwise."""
     attended = actual in _CAST
     if row.present != attended or (not row.present and row.participation != actual):
@@ -531,6 +609,7 @@ def compare_votes(rows, actual, rule, seat_count, procedure=None, quorum=None):
     voting = voting_rows(rows)
     predicted_yes = sum(1 for r in voting if r.score > 0)
     predicted_no = sum(1 for r in voting if r.score < 0)
+    predicted_abstain = sum(1 for r in voting if r.stance == ABSTAIN)
     predicted = item_outcome(
         yes=predicted_yes, objections=predicted_no, present=len(voting),
         recused=sum(1 for r in rows if r.participation == "recused"),
@@ -560,8 +639,9 @@ def compare_votes(rows, actual, rule, seat_count, procedure=None, quorum=None):
             # Share of called members whose yes / not-yes matched; None when nobody was called.
             "accuracy": round(counts["match"] / called, 4) if called else None,
         },
-        "predicted": {"yes": predicted_yes, "no": predicted_no, "undecided": len(voting) - predicted_yes
-                      - predicted_no, "outcome": predicted},
+        "predicted": {"yes": predicted_yes, "no": predicted_no, "abstain": predicted_abstain,
+                      "undecided": len(voting) - predicted_yes - predicted_no - predicted_abstain,
+                      "outcome": predicted},
         "actual": {**tally_actual, "present": actual_present, "threshold": actual_threshold,
                    "outcome": actual_outcome},
         "outcomeMatched": predicted == actual_outcome,
