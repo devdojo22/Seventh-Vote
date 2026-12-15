@@ -163,7 +163,7 @@ export function placeNote(place: MemberPlace, freshStance: StanceLabel): string 
 
 export function abstainNote(stance: StanceLabel): string | null {
   if (stance !== ABSTAIN) return null;
-  return 'Predicted to abstain: present, but voting neither yes nor no. How abstentions count isn’t settled yet: for now this member is counted like an undecided member, present and not voting yes.';
+  return 'Predicted to abstain: present, but voting neither yes nor no. An abstention counts as present and not a yes vote: it doesn’t help pass an item, and it counts toward a block as a no would.';
 }
 
 export function prepPlace(values: PrepValues, session: PrepSession | null): MemberPlace | null {

@@ -88,7 +88,7 @@ export function serverAnalysis(
     consentObjectors: [eli.uuid],
     movability: { [dana.uuid]: 65, [eli.uuid]: 90 },
     evidenceGap: { members: [], decisive: false },
-    abstentions: { members: [], rule: 'pending' },
+    abstentions: { members: [], rule: 'present' },
     order: [dana.uuid, eli.uuid, fay.uuid],
     ...overrides,
   };

@@ -1,7 +1,7 @@
 // Abstain, identify-only: the UI names members predicted to abstain and shows how they are counted, while
 // the vote math stays the server's (services/api/simulation/tests/test_abstain.py).
 import { describe, expect, it } from 'vitest';
-import { councilConfig } from '@/data/council';
+import { testCouncilConfig } from '@/test/council-fixtures';
 import { YOUR_CALL_STANCES } from '@/data/stances';
 import { abstainNote } from '@/features/prep/prep-brief';
 import type { ServerSessionAnalysis, SessionRun } from '@/features/simulation/simulation-api';
@@ -19,10 +19,10 @@ import { buildSessionReport } from './report/session-report';
 import { abstentionNotice, resultNotices } from './results/result-notices';
 import { toSessionAnalysis } from './session-analysis';
 import { PREDICTED_VOTE_LABELS } from './session-comparison';
-import { whipFootnote, whipGroups } from './whip-summary';
+import { whipCopy, whipFootnote, whipGroups } from './whip-summary';
 
 /** The fixture session with Eli predicted to abstain instead of undecided. */
-function abstainingAnalysis(abstainers = [eli.uuid]): ServerSessionAnalysis {
+function abstainingAnalysis(abstainers = [eli.uuid], rule = 'present'): ServerSessionAnalysis {
   const base = serverAnalysis();
   return serverAnalysis({
     whip: {
@@ -30,7 +30,7 @@ function abstainingAnalysis(abstainers = [eli.uuid]): ServerSessionAnalysis {
       groups: { ...base.whip.groups, undecided: [], abstaining: abstainers },
     },
     tally: { ...base.tally, Undecided: 0, Abstain: abstainers.length },
-    abstentions: { members: abstainers, rule: 'pending' },
+    abstentions: { members: abstainers, rule },
   });
 }
 
@@ -51,7 +51,7 @@ describe('a session with a member predicted to abstain', () => {
       ['eli', 'Abstain'],
     ]);
     expect(a.abstentions.members.map((r) => r.member.id)).toEqual(['eli']);
-    expect(a.abstentions.rule).toBe('pending');
+    expect(a.abstentions.rule).toBe('present');
   });
 
   it('gives abstentions their own tally segment, only when someone abstains', () => {
@@ -94,9 +94,9 @@ describe('a session with a member predicted to abstain', () => {
     expect(groups.find((g) => g.key === 'abstaining')?.label).toBe('Abstaining');
   });
 
-  it('says in the whip footnote that abstaining members count like undecided ones', () => {
+  it('says in the whip footnote that, when passing, abstaining members count like undecided ones', () => {
     expect(whipFootnote(resolved(abstainingRun()))).toContain(
-      'For now, abstaining members are counted like undecided ones.',
+      'Abstaining members are counted like undecided ones (present, not voting yes) and are in the flip path with them.',
     );
   });
 });
@@ -107,7 +107,7 @@ describe('abstention notice', () => {
     expect(notice).toEqual({
       kind: 'abstentions',
       title: 'One member predicted to abstain',
-      body: 'Member eli is expected to be present but vote neither yes nor no. How abstentions count isn’t settled yet: for now this member is counted like an undecided member, present and not voting yes.',
+      body: 'Member eli is expected to be present but vote neither yes nor no. An abstention counts as present and not a yes vote, so it doesn’t help pass the item.',
       attention: false,
     });
   });
@@ -120,7 +120,7 @@ describe('abstention notice', () => {
     const notice = abstentionNotice(resolved(run));
     expect(notice?.title).toBe('2 members predicted to abstain');
     expect(notice?.body).toMatch(/^Member dana and Member eli are expected to be present/);
-    expect(notice?.body).toContain('for now they are counted like an undecided member');
+    expect(notice?.body).toContain('so it doesn’t help pass the item');
   });
 
   it('is left out when nobody abstains', () => {
@@ -136,14 +136,80 @@ describe('abstention notice', () => {
   });
 });
 
-describe('session report', () => {
-  const report = (run: SessionRun) =>
-    buildSessionReport(
-      resolved(run),
+describe('when blocking (option A: an abstention counts toward the block)', () => {
+  /** Eli abstains on an ask to block; the server counted him toward the block (likely, not secured). */
+  function blockingRun(rule = 'present', basis: 'present' | 'consent' = 'present'): SessionRun {
+    const base = abstainingAnalysis([eli.uuid], rule);
+    const analysis: ServerSessionAnalysis = {
+      ...base,
+      direction: 'oppose',
+      threshold: { ...base.threshold, basis, label: '2 of 2 present', denominator: 2 },
+      whip: {
+        ...base.whip,
+        secured: 0,
+        likely: 2,
+        needed: 0,
+        cushion: 0,
+        status: basis === 'consent' ? 'consent' : 'likely',
+        flipPath: [],
+      },
+    };
+    return {
+      ...sessionRun(analysis),
+      answers: [makeAnswer(dana, 'Lean Oppose'), makeAnswer(eli, 'Abstain')],
+    };
+  }
+  const abstaining = (run: SessionRun) =>
+    whipGroups(resolved(run)).find((g) => g.key === 'abstaining');
+
+  it('says in the notice that the abstention counts toward the block', () => {
+    expect(abstentionNotice(resolved(blockingRun()))?.body).toBe(
+      'Member eli is expected to be present but vote neither yes nor no. An abstention counts as present and not a yes vote, so it counts toward the block, as a no would.',
+    );
+  });
+
+  it('marks the Abstaining whip group as counting toward the block, on screen and in the PDF', () => {
+    expect(abstaining(blockingRun())?.countsTowardGoal).toBe(true);
+    const report = buildSessionReport(
+      resolved(blockingRun()),
       SESSION_INPUT,
-      { ...councilConfig, seatCount: 3 },
+      testCouncilConfig(3),
       new Date(0),
     );
+    expect(report.whip?.groups.find((g) => g.key === 'abstaining')?.countsTowardGoal).toBe(true);
+  });
+
+  it('names the abstaining members in the likely count and the footnote', () => {
+    expect(whipCopy(resolved(blockingRun())).desc).toContain('0 firm, 1 leaning and 1 abstaining');
+    expect(whipFootnote(resolved(blockingRun()))).toContain(
+      'Abstaining members count toward the block as likely, not secured, votes, so they are not in the flip path.',
+    );
+  });
+
+  it('does not count an abstention as an objection on a consent item', () => {
+    const run = blockingRun('present', 'consent');
+    expect(abstaining(run)?.countsTowardGoal).toBe(false);
+    expect(abstentionNotice(resolved(run))?.body).toContain(
+      'An abstention is not an objection, so it doesn’t take the item off consent.',
+    );
+  });
+
+  it('shows a session saved before the rule as counted like undecided, also when blocking', () => {
+    const run = blockingRun('pending');
+    expect(abstaining(run)?.countsTowardGoal).toBe(false);
+    expect(abstentionNotice(resolved(run))?.body).toContain(
+      'This session was counted before the abstention rule was set',
+    );
+    expect(whipFootnote(resolved(run))).toContain(
+      'This session counted abstaining members like undecided ones',
+    );
+    expect(whipCopy(resolved(run)).desc).not.toContain('abstaining');
+  });
+});
+
+describe('session report', () => {
+  const report = (run: SessionRun) =>
+    buildSessionReport(resolved(run), SESSION_INPUT, testCouncilConfig(3), new Date(0));
 
   it('carries the abstention notice, tally segment and whip group', () => {
     const r = report(abstainingRun());

@@ -1,4 +1,5 @@
 import { plural } from '@/lib/plural';
+import { ABSTENTION_RULE_PRESENT, abstentionsCountTowardBlock } from './abstention-rule';
 import {
   WHIP_GROUPS,
   type Direction,
@@ -60,14 +61,17 @@ function groupLabel(group: WhipGroup, direction: Direction): string {
   }
 }
 
-export function whipGroups({ whip, direction }: SessionAnalysis): WhipGroupView[] {
+export function whipGroups(analysis: SessionAnalysis): WhipGroupView[] {
+  const { whip, direction } = analysis;
+  const abstainersBlock = abstentionsCountTowardBlock(analysis);
   return WHIP_GROUPS.filter((key) => key !== 'abstaining' || whip.groups.abstaining.length > 0).map(
     (key) => ({
       key,
       label: groupLabel(key, direction),
       stance: key === 'notVoting' ? null : GROUP_STANCE[direction][key],
       rows: whip.groups[key],
-      countsTowardGoal: key === 'notVoting' && whip.structural > 0,
+      countsTowardGoal:
+        (key === 'notVoting' && whip.structural > 0) || (key === 'abstaining' && abstainersBlock),
     }),
   );
 }
@@ -105,11 +109,17 @@ export function whipCopy(analysis: SessionAnalysis): { title: string; desc: stri
         title: `Secured: firm votes reach ${String(whip.target)}`,
         desc: `${counted}. Firm votes alone meet the target${whip.cushion ? `, with ${votes(whip.cushion)} to spare` : ''}; no flips are needed.${noQuorum}`,
       };
-    case 'likely':
+    case 'likely': {
+      const abstaining = abstentionsCountTowardBlock(analysis) ? whip.groups.abstaining.length : 0;
+      const parts =
+        abstaining > 0
+          ? `${String(whip.secured)} firm, ${String(leaning)} leaning and ${String(abstaining)} abstaining`
+          : `${String(whip.secured)} firm and ${String(leaning)} leaning`;
       return {
         title: `Likely to ${side.goal}, but it rests on leaners`,
-        desc: `${counted}: ${String(whip.secured)} firm and ${String(leaning)} leaning. Losing ${votes(whip.cushion + 1)} drops below the target, so lock in the leaners.${noQuorum}`,
+        desc: `${counted}: ${parts}. Losing ${votes(whip.cushion + 1)} drops below the target, so lock in the leaners.${noQuorum}`,
       };
+    }
     case 'short':
       return {
         title: `${votes(whip.needed)} short of ${String(whip.target)}`,
@@ -139,11 +149,24 @@ export function showsFlipPath({ whip }: SessionAnalysis): boolean {
 }
 
 const METHOD_NOTE =
-  'Secured counts firm votes only; likely adds leaning members. The flip path takes undecided and abstaining members first, then those leaning against, most movable first. For now, abstaining members are counted like undecided ones. Movability is a prioritization aid, not a probability.';
+  'Secured counts firm votes only; likely adds leaning members. The flip path takes undecided members first, then those leaning against, most movable first.';
+const MOVABILITY_NOTE = 'Movability is a prioritization aid, not a probability.';
+
+/** How abstaining members were counted, when there are any. */
+function abstainingNote(analysis: SessionAnalysis): string | null {
+  if (analysis.whip.groups.abstaining.length === 0) return null;
+  if (abstentionsCountTowardBlock(analysis)) {
+    return 'Abstaining members count toward the block as likely, not secured, votes, so they are not in the flip path.';
+  }
+  return analysis.abstentions.rule === ABSTENTION_RULE_PRESENT
+    ? 'Abstaining members are counted like undecided ones (present, not voting yes) and are in the flip path with them.'
+    : 'This session counted abstaining members like undecided ones, in the flip path with them.';
+}
 
 export function whipFootnote(analysis: SessionAnalysis): string {
-  const note = structuralNote(analysis);
-  return note ? `${note} ${METHOD_NOTE}` : METHOD_NOTE;
+  return [structuralNote(analysis), METHOD_NOTE, abstainingNote(analysis), MOVABILITY_NOTE]
+    .filter((part) => part !== null)
+    .join(' ');
 }
 
 export const NO_FLIP_PATH = {

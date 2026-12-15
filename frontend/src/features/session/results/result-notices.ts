@@ -1,3 +1,4 @@
+import { abstentionEffect } from '@/features/session/abstention-rule';
 import { thresholdExplanation } from '@/lib/simulation/session-summary';
 import type { CouncilConfig } from '@/types/council';
 import type { SessionAnalysis } from '@/types/simulation';
@@ -52,14 +53,15 @@ function evidenceNotice({ evidenceGap }: SessionAnalysis): ResultNotice | null {
   };
 }
 
-export function abstentionNotice({ abstentions }: SessionAnalysis): ResultNotice | null {
+export function abstentionNotice(analysis: SessionAnalysis): ResultNotice | null {
+  const { abstentions } = analysis;
   const n = abstentions.members.length;
   if (n === 0) return null;
   return {
     kind: 'abstentions',
     title:
       n === 1 ? 'One member predicted to abstain' : `${String(n)} members predicted to abstain`,
-    body: `${names(abstentions.members)} ${n === 1 ? 'is' : 'are'} expected to be present but vote neither yes nor no. How abstentions count isn’t settled yet: for now ${n === 1 ? 'this member is' : 'they are'} counted like an undecided member, present and not voting yes.`,
+    body: `${names(abstentions.members)} ${n === 1 ? 'is' : 'are'} expected to be present but vote neither yes nor no. ${abstentionEffect(analysis)}`,
     attention: false,
   };
 }
