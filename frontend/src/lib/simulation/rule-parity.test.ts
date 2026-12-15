@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { FRACTION_BASES, RECUSAL_MODES, TIE_BREAKS } from '@/features/access/access-api';
 import { actionRulesFor } from '@/lib/council-profile';
-import { thresholdFor } from './thresholds';
 
 // The same hand-worked cases the server's vote math is tested against (simulation/tests/test_rule_parity.py).
-// The Session form's threshold preview counts here, in the browser, so it must give what the server will count.
+// The Session form builds its action types here, in the browser, so they must match the server's. (Its threshold
+// preview comes from the server since M6; the file's thresholdCases are checked by the server only.)
 const CASES_FILE = new URL(
   '../../../../services/api/simulation/tests/rule_parity.json',
   import.meta.url,
@@ -62,27 +62,6 @@ const casesSchema = z.object({
       expected: z.array(ruleSchema),
     }),
   ),
-  thresholdCases: z.array(
-    z.object({
-      name: z.string(),
-      rule: ruleSchema,
-      present: z.number(),
-      seats: z.number(),
-      recused: z.number(),
-      procedure: procedureSchema,
-      expected: z.object({
-        ruleId: z.string(),
-        basis: z.enum(['full', 'present', 'consent']),
-        verified: z.boolean(),
-        needed: z.number(),
-        denominator: z.number(),
-        reachable: z.boolean(),
-        label: z.string(),
-        note: z.string(),
-        abstentions: z.number(),
-      }),
-    }),
-  ),
 });
 
 // Fails, rather than skips, when the file can't be read: a skipped parity test would hide the drift it guards.
@@ -91,20 +70,12 @@ const cases = casesSchema.parse(JSON.parse(readFileSync(CASES_FILE, 'utf8')));
 describe('vote rule parity with the server', () => {
   it('has cases to check', () => {
     expect(cases.ruleCases.length).toBeGreaterThanOrEqual(4);
-    expect(cases.thresholdCases.length).toBeGreaterThanOrEqual(15);
   });
 
   it.each(cases.ruleCases)(
     'builds the action rules: $name',
     ({ voteRules, seatCount, expected }) => {
       expect(actionRulesFor(voteRules, seatCount)).toEqual(expected);
-    },
-  );
-
-  it.each(cases.thresholdCases)(
-    'counts the threshold: $name',
-    ({ rule, present, seats, recused, procedure, expected }) => {
-      expect(thresholdFor(rule, present, seats, { recused, procedure })).toEqual(expected);
     },
   );
 });

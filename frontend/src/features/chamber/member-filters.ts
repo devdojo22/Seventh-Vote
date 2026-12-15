@@ -1,5 +1,5 @@
-import { alignment, postureLabel, recordDepth, type MayorPosture } from '@/lib/members';
-import type { Member } from '@/types/member';
+import { postureLabel } from '@/lib/members';
+import { MAYOR_POSTURES, type MayorPosture, type Member } from '@/types/member';
 
 export type MemberSortKey = 'district' | 'name' | 'record';
 export type PostureFilter = MayorPosture | 'all';
@@ -16,10 +16,8 @@ const byName = (a: Member, b: Member) => a.name.localeCompare(b.name);
 export const COMPARE_MEMBERS: Record<MemberSortKey, (a: Member, b: Member) => number> = {
   district: (a, b) => a.district.localeCompare(b.district, 'en', { numeric: true }) || byName(a, b),
   name: byName,
-  record: (a, b) => recordDepth(b).percent - recordDepth(a).percent || byName(a, b),
+  record: (a, b) => b.record_depth.percent - a.record_depth.percent || byName(a, b),
 };
-
-const POSTURE_ORDER: readonly MayorPosture[] = ['ally', 'independent', 'critic'];
 
 export interface PostureCount {
   posture: MayorPosture;
@@ -30,10 +28,9 @@ export interface PostureCount {
 export function postureCounts(members: readonly Member[]): PostureCount[] {
   const counts = new Map<MayorPosture, number>();
   for (const m of members) {
-    const posture = alignment(m);
-    counts.set(posture, (counts.get(posture) ?? 0) + 1);
+    counts.set(m.mayor_posture, (counts.get(m.mayor_posture) ?? 0) + 1);
   }
-  return POSTURE_ORDER.filter((p) => counts.has(p)).map((posture) => ({
+  return MAYOR_POSTURES.filter((p) => counts.has(p)).map((posture) => ({
     posture,
     label: postureLabel(posture),
     count: counts.get(posture) ?? 0,
@@ -59,7 +56,7 @@ export function filterMembers(members: readonly Member[], filters: MemberFilters
   return members
     .filter(
       (m) =>
-        (filters.posture === 'all' || alignment(m) === filters.posture) &&
+        (filters.posture === 'all' || m.mayor_posture === filters.posture) &&
         (!filters.draftsOnly || m.basis === 'unreviewed') &&
         matchesQuery(m, filters.query),
     )

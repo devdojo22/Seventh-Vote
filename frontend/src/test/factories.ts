@@ -66,6 +66,8 @@ export function makeMember(
     twin_voice: '',
     basis: 'approved',
     version_no: 1,
+    record_depth: { label: 'Thin', percent: 0 },
+    mayor_posture: 'independent',
     ...overrides,
   };
 }

@@ -1,11 +1,10 @@
 import { isHttpUrl } from '@/lib/url';
-import type { Member, PoliticalStyle, TwinVoice } from '@/types/member';
+import type { MayorPosture, Member, PoliticalStyle, TwinVoice } from '@/types/member';
 import type { Citation } from '@/types/simulation';
 
-export type MayorPosture = 'ally' | 'independent' | 'critic';
-export type RecordDepthLabel = 'Strong' | 'Moderate' | 'Thin';
+// M6: record depth and mayor posture come from the API (member.record_depth, member.mayor_posture).
+export type { MayorPosture, RecordDepthLabel } from '@/types/member';
 
-const FULL_RECORD_SCORE = 20;
 const MAX_DOSSIER_SOURCES = 15;
 const NO_LEADERSHIP_ROLE = /^\s*none/i;
 const NOT_A_CURRENT_ROLE = /\b(former|past|previous|outgoing|emeritus|elect|incoming|no role)\b/i;
@@ -29,14 +28,6 @@ export function initials(name: string): string {
     .join('');
 }
 
-export function alignment(member: Member): MayorPosture {
-  const raw = member.mayor_alignment;
-  const text = (typeof raw === 'string' ? raw : (raw.relationship ?? '')).toLowerCase().trim();
-  if (/^(ally|cooperative)/.test(text)) return 'ally';
-  if (/^(critic|oppos|skeptic|adversar)/.test(text)) return 'critic';
-  return 'independent';
-}
-
 export function postureLabel(posture: MayorPosture): string {
   return posture === 'ally' ? 'Cooperative' : posture === 'critic' ? 'Skeptical' : 'Independent';
 }
@@ -46,17 +37,6 @@ export const POSTURE_CLASSES: Record<MayorPosture, string> = {
   critic: 'bg-brick-bg text-brick',
   independent: 'bg-steel-bg text-steel',
 };
-
-export function recordDepth(member: Member): { label: RecordDepthLabel; percent: number } {
-  const score =
-    member.key_votes.length +
-    Object.keys(member.issue_positions).length * 2 +
-    member.notable_quotes.filter((q) => isHttpUrl(q.source_url)).length;
-  const percent = Math.round(Math.min(100, Math.max(0, (score / FULL_RECORD_SCORE) * 100)));
-  if (score >= 16) return { label: 'Strong', percent };
-  if (score >= 11) return { label: 'Moderate', percent };
-  return { label: 'Thin', percent };
-}
 
 export const UNREVIEWED_EXPLANATION =
   'No version of their dossier has been approved yet, so the simulation uses their latest saved version. ' +

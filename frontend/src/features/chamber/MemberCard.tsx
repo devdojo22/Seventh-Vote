@@ -1,14 +1,6 @@
 import { Badge } from '@/components/ui/Badge';
 import { Meter } from '@/components/ui/Meter';
-import {
-  alignment,
-  initials,
-  POSTURE_CLASSES,
-  postureLabel,
-  primaryRole,
-  recordDepth,
-  sinceYear,
-} from '@/lib/members';
+import { initials, POSTURE_CLASSES, postureLabel, primaryRole, sinceYear } from '@/lib/members';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import type { Member, MemberId } from '@/types/member';
 import { YOUR_CALL_BADGE_CLASS } from './YourCallControl';
@@ -22,8 +14,8 @@ interface MemberCardProps {
 }
 
 export function MemberCard({ member, onOpen }: MemberCardProps) {
-  const depth = recordDepth(member);
-  const posture = alignment(member);
+  const depth = member.record_depth;
+  const posture = member.mayor_posture;
   const yourCall = useWorkspaceStore((s) => s.calls[member.id]);
   const isDraft = member.basis === 'unreviewed';
 

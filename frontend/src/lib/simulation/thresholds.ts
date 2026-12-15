@@ -1,73 +1,11 @@
-import { plural } from '@/lib/plural';
+// M6: a session's threshold is worked out by the server only (GET /api/simulations/threshold for the form's preview,
+// the run's analysis afterwards); these helpers only build and describe rules.
 import type { ActionRule, Threshold, VoteProcedure } from '@/types/simulation';
 
 export const DEFAULT_PROCEDURE: VoteProcedure = { recusal: 'excluded', tieBreak: 'fails' };
 
 export function fractionOf(count: number, numerator: number, denominator: number): number {
   return Math.max(1, Math.ceil((count * numerator) / denominator));
-}
-
-interface ThresholdOptions {
-  recused?: number;
-  procedure?: VoteProcedure;
-}
-
-function presentMajority(present: number, tieBreak: VoteProcedure['tieBreak']): number {
-  return tieBreak === 'passes' ? Math.max(1, Math.ceil(present / 2)) : Math.floor(present / 2) + 1;
-}
-
-export function thresholdFor(
-  rule: ActionRule,
-  presentCount: number,
-  seatCount: number,
-  { recused = 0, procedure = DEFAULT_PROCEDURE }: ThresholdOptions = {},
-): Threshold {
-  const base = { ruleId: rule.id, verified: rule.verified, note: rule.note, abstentions: 0 };
-
-  if (rule.basis === 'full') {
-    return {
-      ...base,
-      basis: 'full',
-      needed: rule.needed,
-      denominator: seatCount,
-      reachable: rule.needed <= seatCount,
-      label: `${rule.needed} of ${seatCount}`,
-    };
-  }
-
-  if (rule.basis === 'consent') {
-    return {
-      ...base,
-      basis: 'consent',
-      needed: 1,
-      denominator: presentCount,
-      reachable: presentCount > 0,
-      label: 'Any 1 member',
-    };
-  }
-
-  const abstentions = procedure.recusal === 'present' ? recused : 0;
-  const denominator = presentCount + abstentions;
-  const needed = rule.fraction
-    ? fractionOf(denominator, rule.fraction.numerator, rule.fraction.denominator)
-    : presentMajority(denominator, procedure.tieBreak);
-  const notes = [rule.note];
-  if (abstentions > 0) {
-    notes.push(`${abstentions} recused member${plural(abstentions)} counted as present`);
-  }
-  if (!rule.fraction && procedure.tieBreak === 'chair' && denominator % 2 === 0) {
-    notes.push('a tie is decided by the chair');
-  }
-  return {
-    ...base,
-    note: notes.filter(Boolean).join(' · '),
-    abstentions,
-    basis: 'present',
-    needed,
-    denominator,
-    reachable: presentCount > 0 && needed <= presentCount,
-    label: denominator > 0 ? `${needed} of ${denominator} present` : 'No members present',
-  };
 }
 
 export function unreachableReason(threshold: Threshold, votingCount: number): string {

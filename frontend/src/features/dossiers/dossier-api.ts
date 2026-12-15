@@ -12,6 +12,7 @@ import {
   STANCE_LABELS,
   type ReviewStatus,
 } from '@/types/dossier';
+import { MAYOR_POSTURES, recordDepthSchema } from '@/types/member';
 
 const timestamp = z.iso.datetime({ offset: true });
 const source = { sourceName: z.string(), sourceUrl: z.string() };
@@ -133,6 +134,9 @@ const councilMemberSchema = z.object({
   member: memberSchema,
   basis: z.enum(SIMULATION_BASES),
   version: versionSchema,
+  // M6: worked out by the API, shown as sent.
+  recordDepth: recordDepthSchema,
+  mayorPosture: z.enum(MAYOR_POSTURES),
 });
 export type CouncilMemberDetail = z.infer<typeof councilMemberSchema>;
 

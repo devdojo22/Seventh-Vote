@@ -19,7 +19,13 @@ function recordDateText(record: KeyRecord): string {
 }
 
 
-export function dossierToMember({ member, basis, version: v }: CouncilMemberDetail): Member {
+export function dossierToMember({
+  member,
+  basis,
+  version: v,
+  recordDepth,
+  mayorPosture,
+}: CouncilMemberDetail): Member {
   const voice = v.voiceEvidence;
   const example = voice.example;
   const mayor = v.mayorAlignment;
@@ -31,8 +37,10 @@ export function dossierToMember({ member, basis, version: v }: CouncilMemberDeta
   return {
     id: member.slug || member.id,
     uuid: member.id,
-    basis, 
+    basis,
     version_no: v.versionNo,
+    record_depth: recordDepth,
+    mayor_posture: mayorPosture,
     name: v.name,
     district: v.district,
     took_office: v.tookOffice,

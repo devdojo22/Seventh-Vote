@@ -303,6 +303,33 @@ export function listSimulations(
   );
 }
 
+export interface ThresholdQuery {
+  actionRule: string;
+  present: number;
+  recused: number;
+}
+
+/** M6: GET /api/simulations/threshold — the threshold a session with this attendance would be counted against,
+ * worked out by the server (the Session form's preview). */
+export function getThreshold(
+  { actionRule, present, recused }: ThresholdQuery,
+  { signal }: RequestOptions = {},
+): Promise<z.infer<typeof thresholdSchema>> {
+  const params = new URLSearchParams({
+    actionRule,
+    present: String(present),
+    recused: String(recused),
+  });
+  return withAccessToken((bearer) =>
+    apiRequest(`${SIMULATIONS}/threshold?${params.toString()}`, {
+      method: 'GET',
+      bearer,
+      schema: thresholdSchema,
+      signal,
+    }),
+  );
+}
+
 export function getSimulation(
   runId: string,
   { signal }: RequestOptions = {},
