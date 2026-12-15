@@ -1,7 +1,7 @@
 import { Role, type Prisma, type PrismaClient, type User, type Workspace } from '@prisma/client';
 import { isUniqueConstraintViolation } from '../../shared/errors/prisma-errors.js';
 import { insertAuditEntry } from '../audit/audit.repository.js';
-import type { AuditActor, AuditMeta } from '../audit/audit.types.js';
+import type { AuditAction, AuditActor, AuditMeta } from '../audit/audit.types.js';
 import {
   AFFILIATE_MEMBERSHIP,
   pendingAffiliateInvitation,
@@ -43,6 +43,11 @@ export interface VoteRulesChange {
   auditMeta: AuditMeta;
 }
 
+export interface CouncilProfileChange {
+  update: { councilProfile: Prisma.InputJsonValue | typeof Prisma.DbNull };
+  auditMeta: AuditMeta;
+}
+
 export type LifecycleResult = 'done' | 'not-found' | 'already-in-state';
 
 export type DeletionResult = 'deleted' | 'not-found' | 'not-archived' | 'confirmation-mismatch';
@@ -55,6 +60,24 @@ export interface DeletionActor {
 
 export async function lockWorkspace(tx: Prisma.TransactionClient, workspaceId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`workspace:${workspaceId}`}))`;
+}
+
+/**
+ * Thrown inside a write transaction when the workspace was archived after the request's access check passed, so the
+ * whole write rolls back. Services report it as the same 409 the access check gives.
+ */
+export class WorkspaceArchived extends Error {
+  override readonly name = 'WorkspaceArchived';
+}
+
+/**
+ * Takes the workspace lock (archiving takes it too) and refuses to go on if the workspace is archived: the access
+ * check ran before the transaction, and an archive may have landed in between.
+ */
+export async function lockActiveWorkspace(tx: Prisma.TransactionClient, workspaceId: string): Promise<void> {
+  await lockWorkspace(tx, workspaceId);
+  const workspace = await tx.workspace.findUnique({ where: { id: workspaceId }, select: { archivedAt: true } });
+  if (workspace !== null && workspace.archivedAt !== null) throw new WorkspaceArchived('Workspace is archived');
 }
 
 async function deleteAppData(tx: Prisma.TransactionClient, workspaceId: string): Promise<void> {
@@ -114,6 +137,11 @@ export interface WorkspaceRepository {
     build: (current: Workspace) => VoteRulesChange,
     actor: AuditActor,
   ): Promise<Workspace | null>;
+  updateCouncilProfile(
+    id: string,
+    build: (current: Workspace) => CouncilProfileChange,
+    actor: AuditActor,
+  ): Promise<Workspace | null>;
   create(workspace: NewWorkspace, actor: AuditActor): Promise<Workspace | null>;
   listOverview(now: Date): Promise<WorkspaceOverview[]>;
   readAffiliateSeats(id: string, now: Date): Promise<AffiliateSeatUsage | null>;
@@ -130,24 +158,38 @@ export class PrismaWorkspaceRepository implements WorkspaceRepository {
     return this.prisma.workspace.findUnique({ where: { id } });
   }
 
-  async updateVoteRules(
+  updateVoteRules(
     id: string,
     build: (current: Workspace) => VoteRulesChange,
+    actor: AuditActor,
+  ): Promise<Workspace | null> {
+    return this.updateWithAudit(id, 'workspace.settings_updated', build, actor);
+  }
+
+  updateCouncilProfile(
+    id: string,
+    build: (current: Workspace) => CouncilProfileChange,
+    actor: AuditActor,
+  ): Promise<Workspace | null> {
+    return this.updateWithAudit(id, 'workspace.profile_updated', build, actor);
+  }
+
+  /** Locks the row, builds the change from what is stored, and writes it with its audit entry in one transaction. */
+  private updateWithAudit(
+    id: string,
+    action: AuditAction,
+    build: (current: Workspace) => { update: Prisma.WorkspaceUpdateInput; auditMeta: AuditMeta },
     actor: AuditActor,
   ): Promise<Workspace | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM workspaces WHERE id = ${id}::uuid FOR UPDATE`;
       const current = await tx.workspace.findUnique({ where: { id } });
       if (!current) return null;
+      // Archiving writes this row, so under the row lock this read is final: a frozen workspace takes no changes.
+      if (current.archivedAt !== null) throw new WorkspaceArchived('Workspace is archived');
       const { update, auditMeta } = build(current);
       const updated = await tx.workspace.update({ where: { id }, data: update });
-      await insertAuditEntry(tx, {
-        action: 'workspace.settings_updated',
-        userId: actor.userId,
-        workspaceId: id,
-        ip: actor.ip,
-        meta: auditMeta,
-      });
+      await insertAuditEntry(tx, { action, userId: actor.userId, workspaceId: id, ip: actor.ip, meta: auditMeta });
       return updated;
     });
   }
@@ -247,7 +289,8 @@ export class PrismaWorkspaceRepository implements WorkspaceRepository {
         if (workspace.slug !== confirmSlug) return 'confirmation-mismatch';
 
         await tx.refreshToken.updateMany({ where: { workspaceId: id, revokedAt: null }, data: { revokedAt: now } });
-        await tx.auditLog.deleteMany({ where: { workspaceId: id } });
+        // The audit trail stays, still under this workspace's id (a plain column, not a relation), with the
+        // deletion as its last entry: who acted in the workspace, super-admin access included, outlives it.
         await tx.invitation.deleteMany({ where: { workspaceId: id } });
         await tx.membership.deleteMany({ where: { workspaceId: id } });
         await deleteAppData(tx, id);
@@ -255,9 +298,9 @@ export class PrismaWorkspaceRepository implements WorkspaceRepository {
         await insertAuditEntry(tx, {
           action: 'workspace.deleted',
           userId: actor.userId,
-          workspaceId: null,
+          workspaceId: id,
           ip: actor.ip,
-          meta: { workspaceName: workspace.name },
+          meta: { workspaceName: workspace.name, slug: workspace.slug },
         });
         return 'deleted';
       },

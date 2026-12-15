@@ -13,6 +13,7 @@ import {
   idParamSchema,
   inviteAffiliateSchema,
   updateMemberSchema,
+  updateCouncilProfileSchema,
   updateSeatLimitSchema,
   updateSettingsSchema,
 } from './workspace.validation.js';
@@ -33,6 +34,7 @@ export interface WorkspaceController {
   removeMember: RequestHandler;
   getSettings: RequestHandler;
   updateSettings: RequestHandler;
+  updateCouncilProfile: RequestHandler;
 }
 
 function idParam(req: Request, name: string): string {
@@ -162,6 +164,18 @@ export function createWorkspaceController(workspaces: WorkspaceService): Workspa
           accessClaims(req).sub,
           workspaceAccess(req).workspaceId,
           voteRules,
+          requestContext(req),
+        ),
+      );
+    },
+
+    updateCouncilProfile: async (req: Request, res: Response) => {
+      const { councilProfile } = parseBody(updateCouncilProfileSchema, req.body);
+      res.json(
+        await workspaces.updateCouncilProfile(
+          accessClaims(req).sub,
+          workspaceAccess(req).workspaceId,
+          councilProfile,
           requestContext(req),
         ),
       );

@@ -40,6 +40,11 @@ void describe('workspace actions and their audit entries', { skip: skipWithoutDa
     return { ...meta };
   }
 
+  async function councilProfileIn(response: Response): Promise<unknown> {
+    const body: unknown = await response.json();
+    return typeof body === 'object' && body !== null && 'councilProfile' in body ? body.councilProfile : undefined;
+  }
+
   async function workspaceWithPrincipal() {
     const workspace = await createTestWorkspace(harness.prisma);
     const principal = await createTestUser(harness.prisma);
@@ -238,8 +243,80 @@ void describe('workspace actions and their audit entries', { skip: skipWithoutDa
     assert.deepEqual(metaOf(update), { memberId: affiliate.id, canEditDossiers: true });
     const removals = await entries(workspace.id, 'membership.removed');
     assert.equal(removals.length, 1, 'the refused removal of the Principal stored nothing');
-    assert.deepEqual(metaOf(removals[0]), { memberId: affiliate.id });
+    assert.deepEqual(metaOf(removals[0]), { memberId: affiliate.id, invitationsWithdrawn: 0 });
     assert.equal(removals[0]?.userId, principal.id);
+  });
+
+  void test('the council profile is saved and cleared with one entry each; refused requests store none', async () => {
+    const { workspace, principal, principalToken } = await workspaceWithPrincipal();
+    const affiliate = await createTestUser(harness.prisma);
+    const membership = await addMember(harness.prisma, affiliate, workspace, Role.AFFILIATE);
+    const affiliateToken = await signIn(harness.services, affiliate, membership);
+    const path = `/auth/workspaces/${workspace.id}/council-profile`;
+    const profile = {
+      termLabel: '2024–27',
+      snapshotLabel: 'Research snapshot',
+      snapshotNote: '',
+      rulesOfProcedure: { name: 'Rules', url: 'https://example.gov/rules.pdf', label: 'Council Rules' },
+      procedure: {
+        oneShotStakes: null,
+        committeeReferralHint: '',
+        committeeChairHint: '',
+        attendanceNote: '',
+        consentNote: 'Any one member may pull an item from consent.',
+      },
+      research: { sourceCaveats: ['Recaps are unverified.'], knownLimitations: '' },
+    };
+
+    assert.equal((await callApi(harness, 'PUT', path, affiliateToken, { councilProfile: profile })).status, 403);
+    const insecure = { ...profile, rulesOfProcedure: { ...profile.rulesOfProcedure, url: 'http://example.gov' } };
+    assert.equal((await callApi(harness, 'PUT', path, principalToken, { councilProfile: insecure })).status, 400);
+
+    const saved = await callApi(harness, 'PUT', path, principalToken, { councilProfile: profile });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(await councilProfileIn(saved), profile);
+    const read = await callApi(harness, 'GET', `/auth/workspaces/${workspace.id}/settings`, affiliateToken);
+    assert.deepEqual(await councilProfileIn(read), profile);
+
+    const cleared = await callApi(harness, 'PUT', path, principalToken, { councilProfile: null });
+    assert.equal(await councilProfileIn(cleared), null);
+    const stored = await harness.prisma.workspace.findUnique({ where: { id: workspace.id } });
+    assert.equal(stored?.councilProfile, null, 'cleared to a database NULL');
+
+    const [set, clear, ...more] = await entries(workspace.id, 'workspace.profile_updated');
+    assert.equal(more.length, 0, 'the refused and invalid requests stored nothing');
+    assert.equal(set?.userId, principal.id);
+    assert.deepEqual(metaOf(set), {
+      cleared: false,
+      changed: 'termLabel,snapshotLabel,snapshotNote,rulesOfProcedure,procedure,research',
+    });
+    assert.equal(metaOf(clear)['cleared'], true);
+  });
+
+  void test('a council profile whose audit entry cannot be stored is rolled back', async () => {
+    const { workspace, principalToken } = await workspaceWithPrincipal();
+    const path = `/auth/workspaces/${workspace.id}/council-profile`;
+    const profile = {
+      termLabel: '2024–27',
+      snapshotLabel: '',
+      snapshotNote: '',
+      rulesOfProcedure: null,
+      procedure: {
+        oneShotStakes: null,
+        committeeReferralHint: '',
+        committeeChairHint: '',
+        attendanceNote: '',
+        consentNote: '',
+      },
+      research: { sourceCaveats: [], knownLimitations: '' },
+    };
+
+    await withFailingAuditFor(workspace, async () => {
+      assert.equal((await callApi(harness, 'PUT', path, principalToken, { councilProfile: profile })).status, 500);
+    });
+
+    const stored = await harness.prisma.workspace.findUnique({ where: { id: workspace.id } });
+    assert.equal(stored?.councilProfile, null, 'the profile was not saved');
   });
 
   void test('creating a workspace and revoking an invitation store one entry each', async () => {

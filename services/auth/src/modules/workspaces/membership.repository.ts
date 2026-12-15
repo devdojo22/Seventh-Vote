@@ -10,7 +10,7 @@ import {
 import { insertAuditEntry } from '../audit/audit.repository.js';
 import type { AuditActor } from '../audit/audit.types.js';
 import { assertSeatCanBeOccupied } from './affiliate-seats.js';
-import { lockWorkspace } from './workspace.repository.js';
+import { lockActiveWorkspace, lockWorkspace } from './workspace.repository.js';
 
 export type MembershipScope = Pick<Membership, 'workspaceId' | 'role'>;
 
@@ -55,27 +55,38 @@ async function revokeWorkspaceSessions(
   });
 }
 
-
+/**
+ * Withdraws the user's pending affiliate invitations to this workspace. Each one was written for the membership the
+ * user had (or lacked) when it was sent; once that changes (joined, promoted, removed), accepting a leftover link
+ * must not bring someone back or restore rights taken away since. Returns how many were withdrawn.
+ */
+async function withdrawPendingAffiliateInvitations(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  workspaceId: string,
+  now: Date,
+): Promise<number> {
+  const user = await tx.user.findUnique({ where: { id: userId }, select: { email: true } });
+  if (!user) return 0;
+  const { count } = await tx.invitation.updateMany({
+    where: { workspaceId, email: user.email, role: Role.AFFILIATE, acceptedAt: null, revokedAt: null },
+    data: { revokedAt: now },
+  });
+  return count;
+}
 
 export async function grantMembership(tx: Prisma.TransactionClient, grant: GrantedMembership): Promise<PrincipalChange> {
   const { userId, workspaceId, role, canEditDossiers, canApproveDossiers, previousPrincipal, now } = grant;
   const existing = await tx.membership.findUnique({ where: { userId_workspaceId: { userId, workspaceId } } });
+  await withdrawPendingAffiliateInvitations(tx, userId, workspaceId, now);
   if (role === Role.AFFILIATE) {
     await assertSeatCanBeOccupied(tx, workspaceId, existing ? 0 : 1);
+    // An existing member keeps the rights the Principal last set: an invitation only grants rights to a newcomer.
     await tx.membership.upsert({
       where: { userId_workspaceId: { userId, workspaceId } },
       update: {},
       create: { userId, workspaceId, role, canEditDossiers, canApproveDossiers },
     });
-    if (canEditDossiers || canApproveDossiers) {
-      await tx.membership.updateMany({
-        where: { userId, workspaceId, role: Role.AFFILIATE },
-        data: {
-          ...(canEditDossiers ? { canEditDossiers: true } : {}),
-          ...(canApproveDossiers ? { canApproveDossiers: true } : {}),
-        },
-      });
-    }
     return { previousPrincipalId: null, previousPrincipalOutcome: null };
   }
 
@@ -99,6 +110,7 @@ export async function grantMembership(tx: Prisma.TransactionClient, grant: Grant
       await tx.membership.delete({ where: { id: previous.id } });
     }
     await revokeWorkspaceSessions(tx, [previous.userId], workspaceId, now);
+    await withdrawPendingAffiliateInvitations(tx, previous.userId, workspaceId, now);
   }
   await tx.membership.upsert({
     where: { userId_workspaceId: { userId, workspaceId } },
@@ -219,6 +231,7 @@ export class PrismaMembershipRepository implements MembershipRepository {
     actor: AuditActor,
   ): Promise<MembershipWithUser | null> {
     return this.prisma.$transaction(async (tx) => {
+      await lockActiveWorkspace(tx, workspaceId);
       const { count } = await tx.membership.updateMany({
         where: { userId, workspaceId, role: Role.AFFILIATE },
         data: grants,
@@ -240,15 +253,17 @@ export class PrismaMembershipRepository implements MembershipRepository {
 
   removeAffiliate(userId: string, workspaceId: string, now: Date, actor: AuditActor): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
+      await lockActiveWorkspace(tx, workspaceId);
       const { count } = await tx.membership.deleteMany({ where: { userId, workspaceId, role: Role.AFFILIATE } });
       if (count !== 1) return false;
       await revokeWorkspaceSessions(tx, [userId], workspaceId, now);
+      const invitationsWithdrawn = await withdrawPendingAffiliateInvitations(tx, userId, workspaceId, now);
       await insertAuditEntry(tx, {
         action: 'membership.removed',
         userId: actor.userId,
         workspaceId,
         ip: actor.ip,
-        meta: { memberId: userId },
+        meta: { memberId: userId, invitationsWithdrawn },
       });
       return true;
     });

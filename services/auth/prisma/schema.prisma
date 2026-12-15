@@ -79,6 +79,10 @@ model Workspace {
   voteRecusal           String    @default("excluded") @map("vote_recusal")
   /// Who decides a tie on a majority-of-present vote: 'fails', 'chair' or 'passes'. CHECK, migration 0019.
   voteTieBreak          String    @default("fails") @map("vote_tie_break")
+  /// Display text around the workspace's simulations (term, data snapshot, Rules of Procedure link, procedure
+  /// notes, research caveats), validated by the auth service (council-profile.ts). NULL: not set, the frontend
+  /// shows neutral text. CHECK that it is an object, migration 0020.
+  councilProfile        Json?     @map("council_profile")
   /// Maximum Affiliate seats, set by a super-admin: active Affiliates plus pending Affiliate invitations.
   /// NULL means unlimited; otherwise 0..500 (CHECK, migration 0016). The Principal never takes a seat.
   /// Lowering it below current usage removes nothing; it only blocks new Affiliates.
@@ -90,7 +94,6 @@ model Workspace {
 
   memberships   Membership[]
   refreshTokens RefreshToken[]
-  auditLogs     AuditLog[]
   invitations   Invitation[]
 
   @@map("workspaces")
@@ -251,7 +254,9 @@ model LoginAttempt {
   @@map("login_attempts")
 }
 
-/// Append-only security log. Rows outlive the user/workspace they refer to (SetNull).
+/// Append-only security log. Rows outlive the user (SetNull) and the workspace they refer to.
+/// workspaceId is a plain column, not a relation: when a workspace is deleted, its entries keep its id, so the
+/// history of a deleted workspace (super-admin access included) can still be read as one trail.
 /// Must never contain the private "Your call" overlay or any secret.
 model AuditLog {
   id          String   @id @default(uuid()) @db.Uuid
@@ -263,8 +268,7 @@ model AuditLog {
   meta        Json?
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  user      User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
-  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
   @@index([userId])

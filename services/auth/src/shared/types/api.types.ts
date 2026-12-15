@@ -108,11 +108,31 @@ export interface VoteRules {
 
 export type VoteProcedure = Pick<VoteRules, 'actions' | 'recusal' | 'tieBreak'>;
 
+/** Display text around a workspace's simulations. An empty string means "not set": the frontend shows neutral text. */
+export interface CouncilProfile {
+  termLabel: string;
+  snapshotLabel: string;
+  snapshotNote: string;
+  rulesOfProcedure: { name: string; url: string; label: string } | null;
+  procedure: {
+    oneShotStakes: { title: string; body: string } | null;
+    committeeReferralHint: string;
+    committeeChairHint: string;
+    attendanceNote: string;
+    consentNote: string;
+  };
+  research: {
+    sourceCaveats: string[];
+    knownLimitations: string;
+  };
+}
+
 export interface WorkspaceSettingsResponse {
   workspaceId: string;
   name: string;
   voteRules: VoteRules | null;
   voteProcedure: VoteProcedure;
+  councilProfile: CouncilProfile | null;
   canConfigure: boolean;
   updatedAt: string;
 }

@@ -211,7 +211,13 @@ void describe('permanent workspace deletion (database)', { skip: DATABASE_URL ==
     assert.equal(await prisma.workspace.count({ where: { id: workspace.id } }), 0, 'workspace row');
     assert.equal(await prisma.membership.count({ where: { workspaceId: workspace.id } }), 0, 'memberships');
     assert.equal(await prisma.invitation.count({ where: { workspaceId: workspace.id } }), 0, 'invitations');
-    assert.equal(await prisma.auditLog.count({ where: { workspaceId: workspace.id } }), 0, 'audit history');
+    // The audit trail is kept, still under the deleted workspace's id: its history, then the deletion itself.
+    const trail = await prisma.auditLog.findMany({ where: { workspaceId: workspace.id }, orderBy: { createdAt: 'asc' } });
+    assert.deepEqual(
+      trail.map((entry) => entry.action),
+      ['test.seeded', 'workspace.deleted'],
+      'audit history kept under the workspace id',
+    );
     for (const [table, count] of await footprint(workspace.id)) {
       assert.equal(count, 0, `app.${table} still has rows for the deleted workspace`);
     }
