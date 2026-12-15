@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { Membership, PrismaClient, Role, User, Workspace } from '@prisma/client';
 import { pino } from 'pino';
@@ -104,6 +104,44 @@ export function addMember(prisma: PrismaClient, user: User, workspace: Workspace
 export async function signIn(services: Services, user: User, membership: Membership | null = null): Promise<string> {
   const session = await services.sessions.issue(user.id, membership, false, user.securityVersion);
   return session.body.accessToken;
+}
+
+/**
+ * Makes every audit insert for this one user fail while `run` runs, so an action that stores its entry with it must
+ * roll back. Scoped by user id, so tests running at the same time are unaffected; removed in `finally`.
+ */
+export async function withFailingAuditForUser(
+  prisma: PrismaClient,
+  userId: string,
+  run: () => Promise<void>,
+): Promise<void> {
+  const suffix = userId.replaceAll('-', '');
+  const fn = `auth.test_reject_user_audit_${suffix}`;
+  const trigger = `test_reject_user_audit_${suffix}`;
+  await prisma.$executeRawUnsafe(`
+    CREATE FUNCTION ${fn}() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF NEW.user_id = '${userId}'::uuid THEN RAISE EXCEPTION 'audit store unavailable (test)'; END IF;
+      RETURN NEW;
+    END $$`);
+  await prisma.$executeRawUnsafe(
+    `CREATE TRIGGER ${trigger} BEFORE INSERT ON auth.audit_log FOR EACH ROW EXECUTE FUNCTION ${fn}()`,
+  );
+  try {
+    await run();
+  } finally {
+    await prisma.$executeRawUnsafe(`DROP TRIGGER ${trigger} ON auth.audit_log`);
+    await prisma.$executeRawUnsafe(`DROP FUNCTION ${fn}()`);
+  }
+}
+
+/**
+ * A client address for one request, sent as X-Forwarded-For (the app trusts one proxy hop). The rate limiters count
+ * per address in the shared database, so tests that sign in or fail on purpose use fresh addresses and never fill
+ * the limits other test files, or a rerun, depend on.
+ */
+export function randomClientIp(): string {
+  return `10.${String(randomInt(256))}.${String(randomInt(256))}.${String(randomInt(1, 255))}`;
 }
 
 /** The invitation token from the last invitation email sent to `email`. */

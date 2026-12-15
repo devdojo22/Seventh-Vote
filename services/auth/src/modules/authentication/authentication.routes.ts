@@ -9,7 +9,7 @@ export function createAuthenticationRouter(
   limiters: RateLimiters,
 ): Router {
   const router = Router();
-  router.post('/login', limiters.loginFailuresByIp, controller.login);
+  router.post('/login', limiters.loginByIp, limiters.loginFailuresByIp, controller.login);
   router.post(
     '/mfa/verify',
     limiters.mfaVerifyFailuresByIp,

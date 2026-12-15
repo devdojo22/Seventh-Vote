@@ -2,9 +2,24 @@ import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { sha256 } from '../../shared/utils/hashing.js';
 
+/**
+ * The two sign-in counters for one email. `fromClient` (this email from this client address) carries the tight limit,
+ * so someone guessing elsewhere can't lock the owner out; `account` (this email from anywhere) carries a much higher
+ * one, which still stops guessing spread over many addresses.
+ * `fromClient` also carries the account's security version (null: no such account). A password reset or change moves
+ * it, so every address's counter starts again at once, the one the owner was locked out on included, without having
+ * to know which addresses those were.
+ */
+export interface LoginAttemptKeys {
+  fromClient: string;
+  account: string;
+}
 
-export function loginAttemptKey(email: string): string {
-  return sha256(email);
+export function loginAttemptKeys(email: string, ip: string | null, securityVersion: number | null): LoginAttemptKeys {
+  return {
+    fromClient: sha256(`login\n${email}\n${ip ?? 'unknown'}\n${securityVersion ?? 'none'}`),
+    account: sha256(email),
+  };
 }
 
 export interface AttemptWindow {
