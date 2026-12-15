@@ -19,6 +19,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
+from council import provenance
 from council.models import Member
 from council.serializers import DossierContentSerializer
 from council.services import create_dossier
@@ -27,7 +28,11 @@ logger = logging.getLogger(__name__)
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "memphis_snapshot.json"
 DEFAULT_WORKSPACE = "memphis-city-council"
-CHANGE_NOTE = "Imported from the Sep 16, 2026 research snapshot."
+# The latest fact the snapshot records is dated Dec 3, 2026; keep in step with the workspace council profile's
+# snapshotLabel (seeded by services/auth/prisma/migrations/0020_workspace_council_profile/migration.sql, edited
+# afterwards on Workspace Settings).
+SNAPSHOT_DATE = "Dec 3, 2026"
+CHANGE_NOTE = f"Imported from the {SNAPSHOT_DATE} research snapshot."
 # created_by on imported rows: no person made them. The UI shows it as "Workspace member".
 IMPORT_USER_ID = str(uuid.UUID(int=0))
 
@@ -47,7 +52,7 @@ def _source(item: dict) -> dict:
     source name, so no text is lost."""
     name, url = item.get("source_name") or "", (item.get("source_url") or "").strip()
     if not url or _HTTP_URL.match(url):
-        return {"sourceName": name, "sourceUrl": url}
+        return {"sourceName": provenance.source_name(name, url), "sourceUrl": url}
     if name == url:
         return {"sourceName": name, "sourceUrl": ""}
     return {"sourceName": f"{name} (link {url})" if name else f"Link {url}", "sourceUrl": ""}
@@ -69,16 +74,19 @@ def _date(text: str) -> dict:
 
 
 def _outcome(position: str) -> str:
-    """Only an explicit leading Yes / No / Abstain; anything else is "none". The full text is kept either way."""
+    """Only an explicit leading Yes / No / Abstain, with or without a full stop ("Yes.", "No. Minutes p. 8364.");
+    anything else is "none". The full text is kept either way."""
     first_word = re.split(r"[\s(;,:]", (position or "").strip().lower(), maxsplit=1)[0]
-    return _VOTE_WORDS.get(first_word, "none")
+    return _VOTE_WORDS.get(first_word.rstrip("."), "none")
 
 
 def _key_record(vote: dict) -> dict:
+    """The snapshot's own record_type wins (it marks procedural votes such as motions to hold); otherwise an
+    explicit Yes / No / Abstain makes a vote."""
     outcome = _outcome(vote.get("position", ""))
     return {
         "title": vote.get("item", ""),
-        "type": "vote" if outcome != "none" else "other",
+        "type": vote.get("record_type") or ("vote" if outcome != "none" else "other"),
         "outcome": outcome,
         "description": vote.get("position", ""),
         **_source(vote),

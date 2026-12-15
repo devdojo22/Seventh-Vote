@@ -5,10 +5,16 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from fastembed import TextEmbedding
 from ai.models import DossierEmbedding
-from council.models import Dossier
+from council.models import Dossier, KeyRecord
 from council.simulation_version import simulation_version
 
 logger = logging.getLogger(__name__)
+
+# Told to the model with every procedural vote, so a vote to hold or defer an item isn't read as a stance on it.
+PROCEDURAL_NOTE = (
+    "This was a procedural vote (on scheduling, such as whether to hold or defer the item), "
+    "not a position on the item's merits. "
+)
 
 
 def check_model_dimensions(model_name):
@@ -62,6 +68,7 @@ class DossierEmbedder:
         for record in version.key_records.all():
             add("key_record", record.lineage_id,
                 f"{record.get_record_type_display()}: {record.title}. Outcome: {record.get_outcome_display()}. "
+                f"{PROCEDURAL_NOTE if record.record_type == KeyRecord.RecordType.PROCEDURAL_VOTE else ''}"
                 f"{record.description} {record.date_text}",
                 record.source_name, record.source_url)
 
