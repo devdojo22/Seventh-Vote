@@ -77,8 +77,8 @@ class WhipCountTests(SimpleTestCase):
         a = analyze([SUPPORT] * 3 + [LEAN] * 2 + [UNDECIDED] * 4 + [AGAINST] * 4)
         self.assertEqual((a["goalCount"], a["target"], a["outcome"]), (5, 7, "short"))
         self.assertEqual(a["threshold"]["label"], "7 of 13")
-        self.assertEqual(a["tally"], {"Strong Oppose": 0, "Lean Oppose": 4, "Undecided": 4, "Lean Support": 2,
-                                      "Strong Support": 3, "notVoting": 0})
+        self.assertEqual(a["tally"], {"Strong Oppose": 0, "Lean Oppose": 4, "Undecided": 4, "Abstain": 0,
+                                      "Lean Support": 2, "Strong Support": 3, "notVoting": 0})
         self.assertEqual(a["breakdown"], {"solid": 3, "persuadable": 10, "counter": 0})
 
     def test_seven_leaning_yes_passes(self):
@@ -232,11 +232,18 @@ class PivotalTests(SimpleTestCase):
 
     def test_chairs_break_ties_in_the_ranking(self):
         session = rows(*[LEAN] * 6, UNDECIDED, UNDECIDED, *[AGAINST] * 5)
-        chair = MemberFacts(leadership_role="Council Chair")
+        chair = MemberFacts(council_offices=("Chairwoman",))
         session[7] = Row("m7", "present", UNDECIDED, "Medium", chair)
         rule = rule_or_ordinary(action_rules(MEMPHIS_RULES, 13), "ordinary")
         a = analyze_session(session, rule, 13, "support", procedure_of(MEMPHIS_RULES))
         self.assertEqual(a["pivotal"]["candidates"][0]["memberId"], "m7")
+
+    def test_leadership_text_alone_is_not_a_council_office(self):
+        # The free-text role also describes past and future offices; only the officer terms count.
+        for text in ("Council Chair", "none for 2027 (Chairwoman during 2026)", "Chair Emeritus"):
+            with self.subTest(text=text):
+                self.assertEqual(MemberFacts(leadership_role=text).influence, 0)
+        self.assertEqual(MemberFacts(council_offices=("Vice Chairman",)).influence, 2)
 
     def test_consent_objectors_are_the_least_supportive_first(self):
         a = analyze([SUPPORT, AGAINST, UNDECIDED, "Strong Oppose"] + [LEAN] * 9, "consent")
@@ -257,6 +264,13 @@ class MovabilityTests(SimpleTestCase):
         self.assertEqual(MemberFacts(issue_topics=5, sourced_quotes=1).record_depth, "Moderate")
         self.assertEqual(MemberFacts(mayor_relationship="  Skeptical of the mayor").mayor_posture, "critic")
         self.assertEqual(MemberFacts(mayor_relationship="Mixed").mayor_posture, "independent")
+
+    def test_record_percent_fills_the_bar_at_20(self):
+        # Same as the frontend's recordDepth().percent: score / 20, capped at 100.
+        self.assertEqual(MemberFacts().record_percent, 0)
+        self.assertEqual(MemberFacts(key_records=3).record_percent, 15)
+        self.assertEqual(MemberFacts(key_records=4, issue_topics=5, sourced_quotes=2).record_percent, 80)
+        self.assertEqual(MemberFacts(key_records=30).record_percent, 100)
 
 
 class EvidenceGapTests(SimpleTestCase):
@@ -340,3 +354,126 @@ class CompareVotesTests(SimpleTestCase):
     def test_consent_item_is_pulled_by_any_actual_no(self):
         c = self.compare([LEAN] * 13, ["yes"] * 12 + ["no"], "consent")
         self.assertEqual((c["predicted"]["outcome"], c["actual"]["outcome"]), ("stays", "pulled"))
+
+
+NO_QUORUM_RULE = {**MEMPHIS_RULES, "quorum": None}
+
+
+class ReachabilityTests(SimpleTestCase):
+    """M5 fix (from stash@{0}): the outcome, the pivotal analysis and the whip count share one test of whether the
+    target can still be reached with this attendance (voting.can_reach), so they never disagree."""
+
+    def assert_agree(self, a):
+        pivotal, whip = a["pivotal"], a["whip"]
+        if pivotal["mode"] != "none":
+            self.assertTrue(pivotal["candidates"], "a pivotal mode always has candidates")
+        if a["outcome"] == "unreachable" or whip["status"] == "unreachable":
+            self.assertEqual(pivotal, {"mode": "none", "candidates": []})
+        if a["outcome"] != "no_quorum" and a["present"]:
+            self.assertEqual(a["outcome"] == "unreachable", whip["status"] == "unreachable")
+
+    def test_memphis_censure_with_eight_present_cannot_be_met(self):
+        # The M5 audit case, with the Memphis quorum met: censure needs 9 of 13, only 8 are present, all for it.
+        a = analyze([SUPPORT] * 8 + ["absent"] * 5, "censure")
+        self.assertTrue(a["quorum"]["met"])
+        self.assertEqual((a["goalCount"], a["target"], a["outcome"]), (8, 9, "unreachable"))
+        self.assertEqual(a["whip"]["status"], "unreachable")
+        self.assertEqual(a["pivotal"], {"mode": "none", "candidates": []})
+        # With an undecided member among the 8, winning them over still can't reach 9.
+        a = analyze([SUPPORT] * 7 + [UNDECIDED] + ["absent"] * 5, "censure")
+        self.assertEqual((a["outcome"], a["whip"]["status"], a["pivotal"]["mode"]), ("unreachable",) * 2 + ("none",))
+        self.assert_agree(a)
+
+    def test_nobody_is_ranked_for_outreach_when_no_conversation_can_change_the_result(self):
+        # M5 D3: the undecided member could come over, but 8 present still can't reach 9.
+        a = analyze([SUPPORT] * 7 + [UNDECIDED] + ["absent"] * 5, "censure")
+        self.assertEqual((a["outcome"], a["outreach"]), ("unreachable", []))
+        # A rule that can't be met at all ranks nobody either.
+        a = analyze([UNDECIDED] * 13, vote_rules={**NO_QUORUM_RULE, "bodySize": 13, "majorityThreshold": 14})
+        self.assertEqual((a["outcome"], a["outreach"]), ("unreachable", []))
+        # Short with everyone present (7 of the 9 needed): the persuadable members are still ranked.
+        a = analyze([SUPPORT] * 7 + [UNDECIDED] * 2 + [AGAINST] * 4, "censure")
+        self.assertEqual((a["outcome"], a["goalCount"], a["target"]), ("short", 7, 9))
+        self.assertEqual(len(a["outreach"]), 3)
+
+    def test_reported_case_six_present_of_thirteen_all_supporting(self):
+        # 13 seats, 7 needed of the full council, 6 present and all for it: no present member is left to win over.
+        a = analyze([SUPPORT] * 6 + ["absent"] * 7, vote_rules=NO_QUORUM_RULE)
+        self.assertEqual((a["goalCount"], a["target"], a["outcome"]), (6, 7, "unreachable"))
+        self.assertEqual(a["pivotal"], {"mode": "none", "candidates": []})
+        self.assertEqual((a["whip"]["status"], a["whip"]["needed"], a["whip"]["flipPath"]), ("unreachable", 1, []))
+        self.assertTrue(a["threshold"]["reachable"])  # the rule itself can be met, just not with 6 present
+        self.assertFalse(a["evidenceGap"]["decisive"])
+        self.assert_agree(a)
+
+    def test_reported_case_under_the_memphis_quorum_is_no_quorum(self):
+        a = analyze([SUPPORT] * 6 + ["absent"] * 7)
+        self.assertEqual(a["outcome"], "no_quorum")
+        self.assertEqual(a["pivotal"], {"mode": "none", "candidates": []})
+        self.assertEqual(a["whip"]["status"], "unreachable")
+
+    def test_one_vote_short_with_a_member_left_to_win(self):
+        a = analyze([SUPPORT] * 6 + [UNDECIDED] + ["absent"] * 6, vote_rules=NO_QUORUM_RULE)
+        self.assertEqual(a["outcome"], "short")
+        self.assertEqual(a["pivotal"]["mode"], "reach")
+        self.assertEqual([c["memberId"] for c in a["pivotal"]["candidates"]], ["m6"])
+        self.assertEqual((a["whip"]["status"], a["whip"]["flipPath"]), ("short", ["m6"]))
+        self.assert_agree(a)
+
+    def test_already_reached_with_everyone_else_absent(self):
+        a = analyze([LEAN] * 7 + ["absent"] * 6)
+        self.assertEqual((a["outcome"], a["pivotal"]["mode"], a["whip"]["status"]), ("met", "hold", "likely"))
+        self.assertEqual(len(a["pivotal"]["candidates"]), 7)
+        self.assert_agree(a)
+
+    def test_recused_members_cannot_supply_the_missing_votes(self):
+        a = analyze([LEAN] * 6 + ["recused"] * 7, vote_rules=NO_QUORUM_RULE)
+        self.assertEqual((a["outcome"], a["whip"]["status"], a["pivotal"]["mode"]), ("unreachable",) * 2 + ("none",))
+        # Recused members counted as present don't vote yes either.
+        counted = {**NO_QUORUM_RULE, "recusal": "present"}
+        a = analyze([LEAN] * 6 + ["recused"] * 7, vote_rules=counted)
+        self.assertEqual(a["outcome"], "unreachable")
+        self.assert_agree(a)
+
+    def test_other_seat_counts_and_thresholds(self):
+        rules = {**NO_QUORUM_RULE, "bodySize": 9, "majorityThreshold": 5}
+        a = analyze([SUPPORT] * 4 + ["absent"] * 5, vote_rules=rules)
+        self.assertEqual((a["target"], a["outcome"], a["whip"]["status"], a["pivotal"]["mode"]),
+                         (5, "unreachable", "unreachable", "none"))
+        a = analyze([SUPPORT] * 4 + [AGAINST] + ["absent"] * 4, vote_rules=rules)
+        self.assertEqual((a["outcome"], a["whip"]["status"], a["pivotal"]["mode"]), ("short", "short", "reach"))
+        # Veto override: 2/3 of 13 seats is 9; 8 present can't reach it.
+        a = analyze([SUPPORT] * 8 + ["absent"] * 5, "veto_override", vote_rules=NO_QUORUM_RULE)
+        self.assertEqual((a["target"], a["outcome"], a["whip"]["status"]), (9, "unreachable", "unreachable"))
+
+    def test_a_majority_of_those_present_stays_reachable_with_absences(self):
+        a = analyze([SUPPORT] * 3 + ["absent"] * 10, "defer_drop", vote_rules=NO_QUORUM_RULE)
+        self.assertEqual((a["threshold"]["label"], a["outcome"], a["whip"]["status"]), ("2 of 3 present", "met",
+                                                                                         "secured"))
+
+    def test_a_block_made_only_of_absent_seats_has_nobody_to_hold(self):
+        # Opposing a 7-of-13 vote with 7 seats empty: the block stands whatever the 6 present do.
+        a = analyze(["absent"] * 7 + [SUPPORT] * 6, ask_direction="oppose", vote_rules=NO_QUORUM_RULE)
+        self.assertEqual((a["outcome"], a["goalCount"], a["target"]), ("met", 7, 7))
+        self.assertEqual(a["pivotal"], {"mode": "none", "candidates": []})
+        self.assertEqual(a["whip"]["status"], "secured")
+
+    def test_outcome_pivotal_and_whip_agree_across_attendance_and_rules(self):
+        stances = [SUPPORT, LEAN, UNDECIDED, AGAINST, "Strong Oppose"]
+        actions = ("ordinary", "defer_drop", "veto_override", "two_thirds_present", "censure")
+        checked = 0
+        for present in range(1, 14):
+            for absent in range(0, 14 - present):
+                recused = 13 - present - absent
+                for shift in range(len(stances)):
+                    session = ([stances[(i + shift) % len(stances)] for i in range(present)]
+                               + ["absent"] * absent + ["recused"] * recused)
+                    for recusal in ("excluded", "present"):
+                        rules = {**NO_QUORUM_RULE, "recusal": recusal}
+                        for action in actions:
+                            for direction in ("support", "oppose"):
+                                with self.subTest(present=present, absent=absent, shift=shift, recusal=recusal,
+                                                  action=action, direction=direction):
+                                    self.assert_agree(analyze(session, action, direction, vote_rules=rules))
+                                    checked += 1
+        self.assertGreater(checked, 1000)

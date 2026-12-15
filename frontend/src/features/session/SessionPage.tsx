@@ -3,12 +3,14 @@ import { HeaderStat, PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Callout } from '@/components/ui/Callout';
 import { Loader } from '@/components/ui/Loader';
-import { STANCES } from '@/data/stances';
+// The five-point scale; Abstain is a prediction, not a level of support.
+import { YOUR_CALL_STANCES } from '@/data/stances';
 import { LoadError } from '@/features/dossiers/DossierStates';
 import { ruleOrOrdinary } from '@/lib/simulation/thresholds';
 import { useCouncilStore } from '@/stores/council-store';
-import { useSessionStore } from '@/stores/session-store';
+import { shownPending, useSessionStore } from '@/stores/session-store';
 import { SessionResults } from './results/SessionResults';
+import { PartialSession } from './PartialSession';
 import { SessionForm } from './SessionForm';
 import { defaultSessionValues } from './session-schema';
 
@@ -24,8 +26,17 @@ export function SessionPage() {
   const status = useSessionStore((s) => s.status);
   const run = useSessionStore((s) => s.run);
   const retry = useSessionStore((s) => s.retry);
+  const pending = useSessionStore(shownPending);
+  const retryFailedMembers = useSessionStore((s) => s.retryFailedMembers);
   const cancel = useSessionStore((s) => s.cancel);
+  const restorePending = useSessionStore((s) => s.restorePending);
+  const councilReady = useCouncilStore((s) => s.status === 'ready');
+  const councilFor = useCouncilStore((s) => s.workspaceId);
   const loading = status.state === 'loading';
+
+  useEffect(() => {
+    if (councilReady) void restorePending();
+  }, [councilReady, councilFor, restorePending]);
 
   const formValues = useMemo(
     () => input && { ...input, actionType: ruleOrOrdinary(rules, input.actionType).id },
@@ -47,7 +58,7 @@ export function SessionPage() {
         eyebrow="Council Session"
         title="Run a council session"
         description="Describe an agenda item. Each present member’s read is simulated by AI from the evidence in their dossier, then counted against the voting threshold."
-        aside={<HeaderStat value={STANCES.length} label="stance levels" />}
+        aside={<HeaderStat value={YOUR_CALL_STANCES.length} label="stance levels" />}
       />
 
       <SessionForm
@@ -59,7 +70,11 @@ export function SessionPage() {
       {status.state === 'loading' && (
         <div className="space-y-3">
           <Loader
-            label={`Simulating ${String(status.memberCount)} ${status.memberCount === 1 ? 'member' : 'members'}…`}
+            label={
+              status.memberCount === 0
+                ? 'Counting the vote…'
+                : `Simulating ${String(status.memberCount)} ${status.memberCount === 1 ? 'member' : 'members'}…`
+            }
             rows={3}
           />
           <div className="flex justify-end">
@@ -74,12 +89,16 @@ export function SessionPage() {
         (status.retryable ? (
           <LoadError title={ERROR_TITLE} message={status.message} onRetry={() => void retry()} />
         ) : (
-          <Callout title={ERROR_TITLE}>
+          <Callout title={status.title ?? ERROR_TITLE}>
             <span role="alert">{status.message}</span>
           </Callout>
         ))}
 
-      {session && !loading && (
+      {pending && !loading && (
+        <PartialSession pending={pending} onRetry={() => void retryFailedMembers()} />
+      )}
+
+      {session && !loading && !pending && (
         <div ref={resultsRef} key={completedRuns} className="animate-fade-in scroll-mt-20">
           <SessionResults analysis={session.analysis} input={session.input} />
         </div>

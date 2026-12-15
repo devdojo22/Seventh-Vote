@@ -13,15 +13,7 @@ import {
 import { Meter } from '@/components/ui/Meter';
 import { dossierHref } from '@/features/dossiers/dossier-api';
 import { useDossierAccess } from '@/features/dossiers/use-dossier-access';
-import {
-  alignment,
-  fieldText,
-  initials,
-  POSTURE_CLASSES,
-  postureLabel,
-  recordDepth,
-  sinceYear,
-} from '@/lib/members';
+import { fieldText, initials, POSTURE_CLASSES, postureLabel, sinceYear } from '@/lib/members';
 import { isHttpUrl } from '@/lib/url';
 import { useAppStore } from '@/stores/app-store';
 import { useCouncilStore } from '@/stores/council-store';
@@ -73,8 +65,8 @@ function Dot() {
 }
 
 function MemberStatusPills({ member }: { member: Member }) {
-  const depth = recordDepth(member);
-  const posture = alignment(member);
+  const depth = member.record_depth;
+  const posture = member.mayor_posture;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className={`${PILL_CLASS} ${POSTURE_CLASSES[posture]}`}>

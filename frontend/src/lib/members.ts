@@ -1,32 +1,31 @@
 import { isHttpUrl } from '@/lib/url';
-import type { Member, PoliticalStyle, TwinVoice } from '@/types/member';
+import type { MayorPosture, Member, PoliticalStyle, TwinVoice } from '@/types/member';
 import type { Citation } from '@/types/simulation';
 
-export type MayorPosture = 'ally' | 'independent' | 'critic';
-export type RecordDepthLabel = 'Strong' | 'Moderate' | 'Thin';
+// M6: record depth and mayor posture come from the API (member.record_depth, member.mayor_posture).
+export type { MayorPosture, RecordDepthLabel } from '@/types/member';
 
-const FULL_RECORD_SCORE = 20;
 const MAX_DOSSIER_SOURCES = 15;
 const NO_LEADERSHIP_ROLE = /^\s*none/i;
 const NOT_A_CURRENT_ROLE = /\b(former|past|previous|outgoing|emeritus|elect|incoming|no role)\b/i;
 
+const SKIPPED_WORDS = new Set('dr dr. rev rev. hon hon. jr jr. sr sr. ii iii iv'.split(' '));
+
+function isSkipped(word: string): boolean {
+  return SKIPPED_WORDS.has(word.toLowerCase().replace(/,+$/, ''));
+}
+
 export function initials(name: string): string {
-  const first = name.trim().split(/\s+/)[0] ?? '';
-  if (/^[A-Z]{2}$/.test(first)) return first;
-  return name
+  const words = name
+    .trim()
     .split(/\s+/)
-    .filter((part) => !['Sr.', 'Jr.'].includes(part))
+    .filter((part) => part && !isSkipped(part));
+  const first = words[0] ?? '';
+  if (/^[A-Z]{2}$/.test(first)) return first;
+  return words
     .map((part) => part[0])
     .slice(0, 2)
     .join('');
-}
-
-export function alignment(member: Member): MayorPosture {
-  const raw = member.mayor_alignment;
-  const text = (typeof raw === 'string' ? raw : (raw.relationship ?? '')).toLowerCase().trim();
-  if (/^(ally|cooperative)/.test(text)) return 'ally';
-  if (/^(critic|oppos|skeptic|adversar)/.test(text)) return 'critic';
-  return 'independent';
 }
 
 export function postureLabel(posture: MayorPosture): string {
@@ -38,17 +37,6 @@ export const POSTURE_CLASSES: Record<MayorPosture, string> = {
   critic: 'bg-brick-bg text-brick',
   independent: 'bg-steel-bg text-steel',
 };
-
-export function recordDepth(member: Member): { label: RecordDepthLabel; percent: number } {
-  const score =
-    member.key_votes.length +
-    Object.keys(member.issue_positions).length * 2 +
-    member.notable_quotes.filter((q) => isHttpUrl(q.source_url)).length;
-  const percent = Math.round(Math.min(100, Math.max(0, (score / FULL_RECORD_SCORE) * 100)));
-  if (score >= 16) return { label: 'Strong', percent };
-  if (score >= 11) return { label: 'Moderate', percent };
-  return { label: 'Thin', percent };
-}
 
 export const UNREVIEWED_EXPLANATION =
   'No version of their dossier has been approved yet, so the simulation uses their latest saved version. ' +

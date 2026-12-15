@@ -6,6 +6,8 @@ import {
   type PrismaClient,
   type Workspace,
 } from '@prisma/client';
+import { insertAuditEntry } from '../audit/audit.repository.js';
+import type { AuditEntry } from '../audit/audit.types.js';
 import {
   AffiliateSeatLimitReached,
   assertSeatCanBeOccupied,
@@ -50,12 +52,22 @@ export type CreateInvitationResult =
 
 export interface InvitationRepository {
   create(invitation: NewInvitation): Promise<CreateInvitationResult>;
-  markSent(invitation: Pick<Invitation, 'id' | 'workspaceId' | 'email' | 'role'>, now: Date): Promise<boolean>;
+  markSent(
+    invitation: Pick<Invitation, 'id' | 'workspaceId' | 'email' | 'role'>,
+    now: Date,
+    sentAudit: AuditEntry,
+  ): Promise<boolean>;
   findByHash(tokenHash: string): Promise<InvitationWithWorkspace | null>;
   listPending(workspaceId: string, now: Date, roles: readonly Role[]): Promise<Invitation[]>;
-  revoke(id: string, workspaceId: string, now: Date, roles: readonly Role[]): Promise<boolean>;
-  acceptWithNewAccount(id: string, account: NewAccount, now: Date): Promise<AcceptResult>;
-  acceptForUser(id: string, userId: string, now: Date): Promise<AcceptResult>;
+  revoke(
+    id: string,
+    workspaceId: string,
+    now: Date,
+    roles: readonly Role[],
+    revokedAudit: AuditEntry | null,
+  ): Promise<boolean>;
+  acceptWithNewAccount(id: string, account: NewAccount, now: Date, ip: string | null): Promise<AcceptResult>;
+  acceptForUser(id: string, userId: string, now: Date, ip: string | null): Promise<AcceptResult>;
 }
 
 async function lockInvitationWorkspace(tx: Prisma.TransactionClient, id: string): Promise<boolean> {
@@ -80,22 +92,49 @@ async function claim(tx: Prisma.TransactionClient, id: string, now: Date): Promi
   return count === 1 ? tx.invitation.findUnique({ where: { id } }) : null;
 }
 
+interface Acceptance {
+  now: Date;
+  ip: string | null;
+  newAccount: boolean;
+}
+
 async function grant(
   tx: Prisma.TransactionClient,
   invitation: Invitation,
   userId: string,
-  now: Date,
+  { now, ip, newAccount }: Acceptance,
 ): Promise<AcceptResult> {
+  const { workspaceId, role } = invitation;
   const change = await grantMembership(tx, {
     userId,
-    workspaceId: invitation.workspaceId,
-    role: invitation.role,
+    workspaceId,
+    role,
     canEditDossiers: invitation.canEditDossiers,
     canApproveDossiers: invitation.canApproveDossiers,
     previousPrincipal: invitation.previousPrincipalOutcome ?? PreviousPrincipalOutcome.REMOVE,
     now,
   });
-  return { status: 'accepted', userId, workspaceId: invitation.workspaceId, role: invitation.role, change };
+  await insertAuditEntry(tx, {
+    action: 'invitation.accepted',
+    userId,
+    workspaceId,
+    ip,
+    meta: { invitationId: invitation.id, role, newAccount },
+  });
+  if (role === Role.PRINCIPAL) {
+    await insertAuditEntry(tx, {
+      action: 'workspace.principal_transferred',
+      userId: invitation.invitedById,
+      workspaceId,
+      ip,
+      meta: {
+        fromUserId: change.previousPrincipalId,
+        toUserId: userId,
+        previousPrincipalOutcome: change.previousPrincipalOutcome,
+      },
+    });
+  }
+  return { status: 'accepted', userId, workspaceId, role, change };
 }
 
 /** An acceptance that ran out of seats was rolled back whole (the invitation is not consumed); report it. */
@@ -134,7 +173,11 @@ export class PrismaInvitationRepository implements InvitationRepository {
     }
   }
 
-  markSent({ id, workspaceId, email, role }: Pick<Invitation, 'id' | 'workspaceId' | 'email' | 'role'>, now: Date): Promise<boolean> {
+  markSent(
+    { id, workspaceId, email, role }: Pick<Invitation, 'id' | 'workspaceId' | 'email' | 'role'>,
+    now: Date,
+    sentAudit: AuditEntry,
+  ): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`invitation:${workspaceId}`}))`;
       const { count } = await tx.invitation.updateMany({
@@ -153,6 +196,7 @@ export class PrismaInvitationRepository implements InvitationRepository {
         },
         data: { revokedAt: now },
       });
+      await insertAuditEntry(tx, sentAudit);
       return true;
     });
   }
@@ -175,15 +219,25 @@ export class PrismaInvitationRepository implements InvitationRepository {
     });
   }
 
-  async revoke(id: string, workspaceId: string, now: Date, roles: readonly Role[]): Promise<boolean> {
-    const { count } = await this.prisma.invitation.updateMany({
-      where: { id, workspaceId, role: { in: [...roles] }, acceptedAt: null, revokedAt: null },
-      data: { revokedAt: now },
+  revoke(
+    id: string,
+    workspaceId: string,
+    now: Date,
+    roles: readonly Role[],
+    revokedAudit: AuditEntry | null,
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.invitation.updateMany({
+        where: { id, workspaceId, role: { in: [...roles] }, acceptedAt: null, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      if (count !== 1) return false;
+      if (revokedAudit !== null) await insertAuditEntry(tx, revokedAudit);
+      return true;
     });
-    return count === 1;
   }
 
-  acceptWithNewAccount(id: string, account: NewAccount, now: Date): Promise<AcceptResult> {
+  acceptWithNewAccount(id: string, account: NewAccount, now: Date, ip: string | null): Promise<AcceptResult> {
     return withinSeatLimit(
       this.prisma.$transaction(async (tx): Promise<AcceptResult> => {
         if (!(await lockInvitationWorkspace(tx, id))) return { status: 'invalid' };
@@ -191,12 +245,12 @@ export class PrismaInvitationRepository implements InvitationRepository {
         const invitation = await claim(tx, id, now);
         if (!invitation) return { status: 'invalid' };
         const user = await tx.user.create({ data: { ...account, emailVerifiedAt: now } });
-        return grant(tx, invitation, user.id, now);
+        return grant(tx, invitation, user.id, { now, ip, newAccount: true });
       }),
     );
   }
 
-  acceptForUser(id: string, userId: string, now: Date): Promise<AcceptResult> {
+  acceptForUser(id: string, userId: string, now: Date, ip: string | null): Promise<AcceptResult> {
     return withinSeatLimit(
       this.prisma.$transaction(async (tx): Promise<AcceptResult> => {
         if (!(await lockInvitationWorkspace(tx, id))) return { status: 'invalid' };
@@ -204,7 +258,7 @@ export class PrismaInvitationRepository implements InvitationRepository {
         if (user?.isSuperAdmin) return { status: 'ineligible' };
         const invitation = await claim(tx, id, now);
         if (!invitation) return { status: 'invalid' };
-        return grant(tx, invitation, userId, now);
+        return grant(tx, invitation, userId, { now, ip, newAccount: false });
       }),
     );
   }

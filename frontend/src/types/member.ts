@@ -3,6 +3,18 @@ import { RECORD_OUTCOMES, RECORD_TYPES, SIMULATION_BASES, STANCE_LABELS } from '
 
 const source = { source_name: z.string(), source_url: z.string() };
 
+// M6: worked out by the API (simulation/voting.py member_facts) and sent with GET /api/council; the frontend only
+// shows them. The same values the simulator ranks members with.
+export const RECORD_DEPTH_LABELS = ['Strong', 'Moderate', 'Thin'] as const;
+export const MAYOR_POSTURES = ['ally', 'independent', 'critic'] as const;
+export const recordDepthSchema = z.object({
+  label: z.enum(RECORD_DEPTH_LABELS),
+  percent: z.number().min(0).max(100),
+});
+export type RecordDepth = z.infer<typeof recordDepthSchema>;
+export type RecordDepthLabel = RecordDepth['label'];
+export type MayorPosture = (typeof MAYOR_POSTURES)[number];
+
 const issuePositionSchema = z.object({
   stance: z.string(),
   stance_label: z.enum(STANCE_LABELS).nullable().optional(),
@@ -67,6 +79,8 @@ export const memberSchema = z.object({
   twin_voice: z.union([z.string(), twinVoiceSchema]),
   basis: z.enum(SIMULATION_BASES),
   version_no: z.number().int().positive(),
+  record_depth: recordDepthSchema,
+  mayor_posture: z.enum(MAYOR_POSTURES),
 });
 
 export type Member = z.infer<typeof memberSchema>;

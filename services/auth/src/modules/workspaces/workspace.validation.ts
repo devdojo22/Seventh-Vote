@@ -106,6 +106,58 @@ export const voteRulesSchema = z
 
 export const updateSettingsSchema = z.object({ voteRules: voteRulesSchema }).strict();
 
+export const SOURCE_CAVEATS_MAX = 10;
+
+const httpsUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .url('Enter a full link')
+  .refine((value) => value.startsWith('https://'), 'Use an https:// link');
+
+/** Every field is required in the body; an empty string means "not set". */
+export const councilProfileSchema = z
+  .object({
+    termLabel: singleLine(40),
+    snapshotLabel: singleLine(80),
+    snapshotNote: singleLine(200),
+    rulesOfProcedure: z
+      .object({
+        name: singleLine(200).min(1, 'Enter the document name'),
+        url: httpsUrlSchema,
+        label: singleLine(200).min(1, 'Enter the link label'),
+      })
+      .strict()
+      .nullable(),
+    procedure: z
+      .object({
+        oneShotStakes: z
+          .object({
+            title: singleLine(80).min(1, 'Enter a title'),
+            body: singleLine(600).min(1, 'Enter the text'),
+          })
+          .strict()
+          .nullable(),
+        committeeReferralHint: singleLine(300),
+        committeeChairHint: singleLine(300),
+        attendanceNote: singleLine(600),
+        consentNote: singleLine(600),
+      })
+      .strict(),
+    research: z
+      .object({
+        sourceCaveats: z
+          .array(singleLine(300).min(1, 'Remove empty caveats'))
+          .max(SOURCE_CAVEATS_MAX, `Use at most ${String(SOURCE_CAVEATS_MAX)} caveats`),
+        knownLimitations: singleLine(1000),
+      })
+      .strict(),
+  })
+  .strict();
+
+/** null clears the profile. */
+export const updateCouncilProfileSchema = z.object({ councilProfile: councilProfileSchema.nullable() }).strict();
+
 /** null: unlimited. */
 export const updateSeatLimitSchema = z
   .object({
@@ -125,3 +177,4 @@ export type DesignatePrincipalInput = z.infer<typeof designatePrincipalSchema>;
 export type InviteAffiliateInput = z.infer<typeof inviteAffiliateSchema>;
 export type VoteRulesInput = z.infer<typeof voteRulesSchema>;
 export type UpdateSeatLimitInput = z.infer<typeof updateSeatLimitSchema>;
+export type CouncilProfileUpdateInput = z.infer<typeof updateCouncilProfileSchema>;

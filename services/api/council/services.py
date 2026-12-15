@@ -10,11 +10,14 @@ from council.models import Dossier, DossierArchiveEvent, DossierVersion, KeyReco
 
 IDENTITY_FIELDS = ("name", "initials", "district", "leadership_role", "took_office")
 _GENERATIONAL_SUFFIXES = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv"}
+# Titles written before a name, as the council's own roster does ("Dr. Jeff Warren").
+HONORIFICS = {"dr", "dr.", "rev", "rev.", "hon", "hon."}
 
 
 def derive_initials(name: str) -> str:
-    """Up to three initials from a name, skipping generational suffixes: "Edmund Ford Jr." -> "EF"."""
-    words = [w for w in name.split() if w.lower() not in _GENERATIONAL_SUFFIXES]
+    """Up to three initials from a name, skipping honorifics and generational suffixes: "Edmund Ford Jr." -> "EF",
+    "Dr. Jeff Warren" -> "JW"."""
+    words = [w for w in name.split() if w.lower().rstrip(",") not in _GENERATIONAL_SUFFIXES | HONORIFICS]
     return "".join(w[0] for w in words[:3]).upper() or "?"
 
 

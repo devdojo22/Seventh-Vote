@@ -124,7 +124,8 @@
         "item": "Green motion to hold Ord. 5986 until Nov 10, 2026 (failed 4-8)",
         "position": "No",
         "source_name": "Memphis City Council minutes, Oct 20, 2026 (official, Granicus)",
-        "source_url": "https://memphis.granicus.com/MinutesViewer.php?view_id=6&clip_id=10922&doc_id=846dbbec-e44a-11f1-9c50-005056a84798"
+        "source_url": "https://memphis.granicus.com/MinutesViewer.php?view_id=6&clip_id=10922&doc_id=846dbbec-e44a-11f1-9c50-005056a84798",
+        "record_type": "procedural_vote"
       },
       {
         "id": "rhonda-logan-vote-10",
@@ -148,7 +149,8 @@
         "item": "Carlisle motion to hold the data-center moratorium and related items to Oct 20 (passed 7-5). At 1:37:59 in the official Oct 6 video",
         "position": "Yes",
         "source_name": "Memphis City Council minutes, Oct 6, 2026 (official, Granicus)",
-        "source_url": "https://memphis.granicus.com/MinutesViewer.php?view_id=6&clip_id=10901&doc_id=aa268808-ce37-11f1-89ef-005056a84798"
+        "source_url": "https://memphis.granicus.com/MinutesViewer.php?view_id=6&clip_id=10901&doc_id=aa268808-ce37-11f1-89ef-005056a84798",
+        "record_type": "procedural_vote"
       },
       {
         "id": "rhonda-logan-vote-13",
@@ -302,7 +304,7 @@
       "public_safety": {
         "stance": "Pro-reform public-safety pragmatist: backs first responders with better benefits while pushing data-driven prevention (gun locks, youth counselors, ex-offender jobs). Led expansion of mental-health care for officers exposed to trauma.",
         "evidence": "November 2024 resolution expanding mental-health treatment eligibility for officers who witness violence; as Harris advisor she started the nation's first free gun-lock-by-mail program by a local government.",
-        "source_name": "Commercial Appeal (beaconjournal.com); Memphis Flyer",
+        "source_name": "Commercial Appeal (beaconjournal.com); Memphis Flyer [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/local/2025/07/14/memphis-city-councilwoman-jerri-tennessee-governor/85191204007/"
       }
     },
@@ -312,7 +314,7 @@
         "date": "2024-05",
         "item": "Proposed one-month citation-abatement program (with Smiley, Swearengen-Washington, Easter-Thomas, Warren) to raise revenue and avoid a property tax increase",
         "position": "public position (sponsor)",
-        "source_name": "Commercial Appeal (beaconjournal.com)",
+        "source_name": "Commercial Appeal (beaconjournal.com) [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/politics/2024/05/27/memphis-city-council-unions-budget/73632267007/"
       },
       {
@@ -328,7 +330,7 @@
         "date": "2024-11",
         "item": "Resolution expanding mental-health care access for police officers who witness traumatic incidents (previously only physically injured officers qualified)",
         "position": "public position (led passage)",
-        "source_name": "Commercial Appeal (beaconjournal.com)",
+        "source_name": "Commercial Appeal (beaconjournal.com) [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/local/2025/07/14/memphis-city-councilwoman-jerri-tennessee-governor/85191204007/"
       },
       {
@@ -425,7 +427,8 @@
         "item": "Carlisle motion to hold the data-center moratorium and related items to Oct 20 (passed 7-5)",
         "position": "No",
         "source_name": "Memphis City Council minutes, Oct 6, 2026 (official, Granicus)",
-        "source_url": "https://memphis.granicus.com/MinutesViewer.php?view_id=6&clip_id=10901&doc_id=aa268808-ce37-11f1-89ef-005056a84798"
+        "source_url": "https://memphis.granicus.com/MinutesViewer.php?view_id=6&clip_id=10901&doc_id=aa268808-ce37-11f1-89ef-005056a84798",
+        "record_type": "procedural_vote"
       },
       {
         "id": "jerri-green-vote-16",
@@ -433,7 +436,8 @@
         "item": "Her motion to hold Ord. 5986 (Warren's data-center regulations) until Nov 10, 2026 (failed 4-8)",
         "position": "Yes (moved)",
         "source_name": "Memphis City Council minutes, Oct 20, 2026 (official, Granicus)",
-        "source_url": "https://memphis.granicus.com/MinutesViewer.php?view_id=6&clip_id=10922&doc_id=846dbbec-e44a-11f1-9c50-005056a84798"
+        "source_url": "https://memphis.granicus.com/MinutesViewer.php?view_id=6&clip_id=10922&doc_id=846dbbec-e44a-11f1-9c50-005056a84798",
+        "record_type": "procedural_vote"
       },
       {
         "id": "jerri-green-vote-17",
@@ -545,7 +549,7 @@
       "economic_development_pilots": {
         "stance": "Supports industry and jobs in principle but demands enforceable community benefits, environmental education funding, and regulatory guardrails — especially for data centers in Southwest Memphis/Whitehaven. Data centers (support regulation): voted for the Ord. 5982 moratorium and for the strict Ord. 5986 standards (Oct 20, 2026).",
         "evidence": "Her 1% environmental-education floor amendment to the AI tax-revenue ordinance (Aug 2025): 'I believe a 1% floor is modest, measurable, and accountable.'",
-        "source_name": "Citizen Portal (AI-generated meeting summary)",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6585216/Memphis-City/Shelby-County/Tennessee/Memphis-Council-approves-ordinance-enabling-AI-property-tax-funds-for-community-benefits-adds-1-education-requirement"
       },
       "mlgw_utilities": {
@@ -579,7 +583,7 @@
         "date": "2025-04-08 (meeting; item reported 2025)",
         "item": "Resolution approving $820,000 sale of Plant Road parcel to support xAI gray-water facility",
         "position": "Yes (with public demand for accountability and safety assurances)",
-        "source_name": "Citizen Portal (AI-generated meeting summary)",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6124779/Memphis-City/Shelby-County/Tennessee/Memphis-City-Council-approves-820000-sale-of-Plant-Road-parcel-amid-community-concerns-over-XAI-data-center-and-water-use"
       },
       {
@@ -611,7 +615,7 @@
         "date": "2026-05-06",
         "item": "Voiced support in executive session for Cooper-Sutton's data-center environmental regulations ordinance (daily fines, permit sunset provisions)",
         "position": "public position",
-        "source_name": "Commercial Appeal (beaconjournal.com)",
+        "source_name": "Commercial Appeal (beaconjournal.com) [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/money/business/2025/06/02/regulations-for-data-centers-in-atlanta-loudoun-county-virginia-memphis/83599231007/"
       },
       {
@@ -660,7 +664,8 @@
         "item": "Motion to hold Ord. 5986 until Nov 10, 2026 (failed 4-8)",
         "position": "Yes.",
         "source_name": "Signed council minutes, Oct 20, 2026, p. 8364",
-        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf"
+        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf",
+        "record_type": "procedural_vote"
       },
       {
         "id": "pearl-eva-walker-vote-12",
@@ -708,7 +713,7 @@
     "name": "Jana Swearengen-Washington",
     "district": "District 4",
     "took_office": "2022",
-    "leadership_role": "none for 2027 (Chairwoman during 2026; Michalyn Easter-Thomas announced as 2027 Chairwoman, Dec. 1, 2026)",
+    "leadership_role": "Chairwoman (2026 calendar year; listed as Chairwoman on the Nov 24, 2026 council agenda and in the Oct 6 and Oct 20, 2026 minutes; also Chair of the Executive Committee per her City of Memphis district page). Her term ends with 2026: the Nov 24, 2026 agenda scheduled the selection of the 2027 Chair (item 18), and the council announced Dr. Michalyn Easter-Thomas as 2027 Chairwoman.",
     "bio": "30-year educator: former principal, assistant principal, district curriculum specialist, and teacher in the Forrest City, Millington, and Memphis-Shelby County school districts, with expertise in organizational planning, data analysis, grant writing, and budget oversight. Member of Alpha Kappa Alpha Sorority, Glenview and Magnolia Castalia neighborhood associations, and Democratic Women of Shelby County. Council liaison to the Renasant Convention Center and EDGE (Economic Development Growth Engine). Served as council vice chair in 2025 before becoming chairwoman in January 2026.",
     "voting_bloc": "unknown — as chairwoman she moves many items procedurally; no dissent pattern documented. She co-sponsors with the reform bloc (Smiley, Green) on the moratorium while partnering with the mayor on relief programs, suggesting a bridging role.",
     "committees": {
@@ -764,8 +769,9 @@
         "date": "2026-08",
         "item": "Moved same-night minutes to advance Green's $17M medical-debt relief resolution out of committee",
         "position": "Yes (procedural support as chairwoman)",
-        "source_name": "Citizen Portal (AI-generated meeting summary)",
-        "source_url": "https://citizenportal.ai/articles/9456463/tennessee/shelby-county/memphis-city/memphis-council-fasttracks-17-million-medicaldebt-relief-resolution"
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
+        "source_url": "https://citizenportal.ai/articles/9456463/tennessee/shelby-county/memphis-city/memphis-council-fasttracks-17-million-medicaldebt-relief-resolution",
+        "record_type": "procedural_vote"
       },
       {
         "id": "jana-swearengen-washington-vote-3",
@@ -846,6 +852,31 @@
         "position": "An outside investigation for the City found her use of taxpayer resources may have violated state law; referred to federal, state and county prosecutors. No charges reported; referral is not a finding of guilt. She declined to comment during the investigation. No charges, declination or closure reported as of Dec 3, 2026.",
         "source_name": "The Daily Memphian (news)",
         "source_url": "https://dailymemphian.com/subscriber/article/68771/memphis-city-council-swearengen-washington-investigation-federal-state-county-prosecutors"
+      },
+      {
+        "id": "jana-swearengen-washington-vote-13",
+        "date": "2026-10-20",
+        "item": "Ord. 5982, temporary data-center moratorium, third and final reading (failed 6-6)",
+        "position": "Yes (co-sponsor). Ayes: Easter-Thomas, Green, Smiley, Spinosa, Walker and Chairwoman Swearengen-Washington; Nays: Canale, Carlisle, Ford, Logan, Warren and White; Cooper-Sutton absent.",
+        "source_name": "Signed council minutes, Oct 20, 2026, p. 8364",
+        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf"
+      },
+      {
+        "id": "jana-swearengen-washington-vote-14",
+        "date": "2026-10-20",
+        "item": "Motion to hold Ord. 5986 until Nov 10, 2026 (failed 4-8)",
+        "position": "No.",
+        "source_name": "Signed council minutes, Oct 20, 2026, p. 8364",
+        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf",
+        "record_type": "procedural_vote"
+      },
+      {
+        "id": "jana-swearengen-washington-vote-15",
+        "date": "2026-10-20",
+        "item": "Ord. 5986, data-center standards ordinance, third and final reading (approved as amended)",
+        "position": "Yes. All 12 members present voted Aye.",
+        "source_name": "Signed council minutes, Oct 20, 2026, p. 8365",
+        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf"
       }
     ],
     "notable_quotes": [
@@ -893,7 +924,7 @@
     "name": "Philip Spinosa",
     "district": "District 5",
     "took_office": "2024",
-    "leadership_role": "Vice Chairman (2027 calendar year, announced by the council Dec. 1, 2026; also Chair of the Planning & Zoning Committee in 2026)",
+    "leadership_role": "Vice Chairman (2027 calendar year; the Nov 24, 2026 council agenda scheduled the selection of the 2027 Vice Chair, item 19, and the council announced him as 2027 Vice Chairman). Not a council officer during 2026; Chairman of the Planning & Zoning Committee in 2026 (Nov 24, 2026 agenda).",
     "bio": "Philip Spinosa, Jr. served on the Memphis City Council from 2015 to 2018 (Super District 9-2), resigned to become Senior Vice President of the Chairman's Circle at the Greater Memphis Chamber, and was elected to the District 5 seat on October 5, 2023 (8,860 votes, 54%) over Meggan Kiel, returning to the council in January 2024. Professionally he spent 15+ years at FedEx, then served as the Chamber's SVP of the Chairman's Circle, and in 2019 founded his own boutique logistics firm, Prestigious Logistics. In his first council stint he focused on public safety (Neighborhood Sentinel Program, LED streetlights), economic development, and homelessness, and he is an alumnus of Christian Brothers High School and the University of Mississippi (B.S. Business Administration/Insurance). His current term runs Jan 1, 2024 to Dec 31, 2027 (elected Oct 5, 2023 to District 5; next election October 2027), per the City's government guide and his official council page; ballotproject.org's 2028 end date is wrong. He previously served 2015-2018 in the Super District 9-2 seat.",
     "voting_bloc": "Thin record; no stable bloc evidenced. The clearest co-votes observed: with Jerri Green (joint 'No' on the FY2026 3% raise amendment, June 2025), and procedural alignment with Jeff Warren (both introduced paired alternative data-center resolutions during the Sept 1, 2026 P&Z committee). Otherwise unknown.",
     "committees": {
@@ -904,7 +935,7 @@
       "budget_taxes": {
         "stance": "Fiscal conservative on resident-facing costs. Spinosa has voted against fee hikes and pay-restructuring amendments, and his record suggests skepticism of raising what residents pay directly, favoring cuts elsewhere first.",
         "evidence": "Only council member to vote against the 2024 solid waste fee increase (June 2024), and one of two 'No' votes on the FY2026 amendment granting 3% raises to all city employees (June 2025).",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/government/city/2024/06/25/memphis-2025-budget-tax-increases/74169400007/"
       },
       "economic_development_pilots": {
@@ -916,7 +947,7 @@
       "mlgw_utilities": {
         "stance": "Engaged utility overseer via his MLGW Committee vice chairmanship; has been a conduit for MLGW fiscal and infrastructure items to the full council and is attentive to data-center power and water demands.",
         "evidence": "Reported the MLGW fiscal consent slate (incl. up to $112M in transformer programs) to the council in Oct 2025; his 2026 data-center framework explicitly addresses ratepayer and infrastructure-cost protection.",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6719877/Memphis-City/Shelby-County/Tennessee/Council-approves-MLGW-fiscal-consent-items-including-large-transformer-and-infrastructure-contracts"
       },
       "neighborhoods_services": {
@@ -928,7 +959,7 @@
       "public_safety": {
         "stance": "More-resources, law-and-order posture. His signature first-term program (Neighborhood Sentinel) built the city's aerial surveillance camera network feeding MPD's Real Time Crime Center, and he defended federal law-enforcement deployments in Memphis in 2025. Youth curfews (lean support for stronger enforcement): wants existing youth curfew laws enforced and parents held accountable; supports police on it.",
         "evidence": "Lone council voice in committee on the anti-National-Guard resolution, saying the 'vast majority of Memphians' he spoke with were 'excited to have resources here' (Sept 2025). March 24, 2026 Public Safety committee video: \"What are the laws for us as they exist today, for the kids with the curfew times and then holding parents accountable?\"",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/local/2025/09/23/memphis-city-council-national-guard-resolution/86310215007/"
       },
       "transit_infrastructure": {
@@ -944,7 +975,7 @@
         "date": "2024-06-25",
         "item": "FY2025 budget: solid waste fee increase — the only council member to vote against it (property tax also rose 49 cents in the same budget cycle).",
         "position": "No",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/government/city/2024/06/25/memphis-2025-budget-tax-increases/74169400007/"
       },
       {
@@ -952,7 +983,7 @@
         "date": "2025-06-10",
         "item": "FY2026 budget amendment: 3% raises for all city employees (overriding the fire department's previously planned 5% raise) — voted against alongside Councilwoman Jerri Green; the amendment passed.",
         "position": "No",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/local/2025/06/10/memphis-city-2026-budget/84140143007/"
       },
       {
@@ -960,7 +991,7 @@
         "date": "2025-08",
         "item": "Ordinance 5,953: redirecting property-tax revenue from AI-infrastructure parcels to community-benefit spending — recorded 'yes' on final passage of the substitute ordinance (roll call).",
         "position": "Yes",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6585216/Memphis-City/Shelby-County/Tennessee/Memphis-Council-approves-ordinance-enabling-AI-property-tax-funds-for-community-benefits-adds-1-education-requirement"
       },
       {
@@ -968,7 +999,7 @@
         "date": "2025-09-23",
         "item": "Resolution asking Gov. Bill Lee not to deploy the National Guard to Memphis — the only councilperson to speak on the item in committee, saying most Memphians he talked to were 'excited to have resources here' (supportive of the deployment); missed the full-council vote for his son's football game. Resolution failed 4-4-2.",
         "position": "Absent (spoke in committee)",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/local/2025/09/23/memphis-city-council-national-guard-resolution/86310215007/"
       },
       {
@@ -1009,7 +1040,8 @@
         "item": "Motion to hold Ord. 5986 until Nov 10, 2026 (failed 4-8)",
         "position": "No.",
         "source_name": "Signed council minutes, Oct 20, 2026, p. 8364",
-        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf"
+        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf",
+        "record_type": "procedural_vote"
       },
       {
         "id": "philip-spinosa-vote-10",
@@ -1047,7 +1079,7 @@
       {
         "id": "philip-spinosa-quote-2",
         "quote": "I met with a woman three weeks ago by the Liberty Bowl who had bullet holes in her living room.",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6265729/Memphis-City/Shelby-County/Tennessee/Council-says-shortterm-rentals-are-a-growing-neighborhood-problem-sponsor-to-bring-ordinance-after-legal-review",
         "context": "Short-term-rental committee hearing, April 2025, on neighborhood safety incidents tied to STRs"
       },
@@ -1090,7 +1122,7 @@
       "style": "He speaks in a Chamber-pitch-meets-neighborhood mode: plainspoken, anecdotal, and deal-framed, frequently citing 'countless neighbors' and 'folks' he's talked to, then pivoting to leverage and framework language.",
       "example_quote": "If I miss it, I do just want to say that I've spoken with countless neighbors, Memphians, friends... the vast majority of Memphians, in my eyes, are excited to have resources here.",
       "example_context": "Committee on the National Guard resolution, Sept 2025",
-      "source_name": "Commercial Appeal",
+      "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
       "source_url": "https://www.beaconjournal.com/story/news/local/2025/09/23/memphis-city-council-national-guard-resolution/86310215007/"
     }
   },
@@ -1118,13 +1150,13 @@
       "economic_development_pilots": {
         "stance": "Pro-competitiveness but demands transparency and community buy-in before big deals move. Ford argues Memphis is losing ground to Arkansas and Mississippi and wants the city to attract and retain opportunities — but he will slow down administration-backed deals he sees as back-room arrangements. Data centers: lean oppose on a moratorium (No on Ord. 5982, Oct 20, 2026) but Yes on the Ord. 5986 standards.",
         "evidence": "Feb. 4, 2025: Ford pushed to delay the xAI $80M wastewater land deal vote, arguing council and the community had been 'backdoored.' Aug. 2025 council meeting: Ford said Memphis was losing ground to neighboring states and urged recognition of local organizations' investments.",
-        "source_name": "Commercial Appeal/Beacon Journal",
+        "source_name": "Commercial Appeal/Beacon Journal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/money/business/development/2025/02/04/memphis-city-council-delays-vote-xai-wastewater-facility-deal/78215781007/"
       },
       "neighborhoods_services": {
         "stance": "District-service hawk who criticizes the city when sanitation and basic services in neighborhoods look neglected. He points out that private entities, schools, and local organizations — not City Hall — are making many visible improvements in his district.",
         "evidence": "At the August 19, 2025 council meeting Ford criticized the perception the city wasn't doing enough to maintain cleanliness and said improvements in local schools and neighborhoods were being made by private entities rather than the city government.",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/5731726/Memphis-City/Shelby-County/Tennessee/Councilman-Ford-Highlights-Missed-Opportunities-for-Memphis-Amid-Sanitation-Concerns"
       },
       "transit_infrastructure": {
@@ -1164,7 +1196,7 @@
         "date": "2025-02-04",
         "item": "Land-purchase agreement for xAI's 13-acre 'Colossus Water Recycling Plant' south of the T.E. Maxson wastewater plant ($80M facility, $820K land offer) — pushed for a two-week delay so council could meet xAI reps, 'echoing' Cooper-Sutton's criticism that the deal was negotiated without community engagement.",
         "position": "Yes (vote to delay)",
-        "source_name": "Commercial Appeal/Beacon Journal",
+        "source_name": "Commercial Appeal/Beacon Journal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/money/business/development/2025/02/04/memphis-city-council-delays-vote-xai-wastewater-facility-deal/78215781007/"
       },
       {
@@ -1188,7 +1220,7 @@
         "date": "2025 (budget season)",
         "item": "Councilwoman Jerri Green's $66.44M operating-budget amendment package — Ford moved (Walker seconded) to accept the amendment for full-committee debate; carried. The amendment was not adopted; vote was deferred for review.",
         "position": "Procedural support",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6231500/Memphis-City/Shelby-County/Tennessee/Council-committee-accepts-Councilwoman-Greens-6644-million-operating-budget-amendment-for-further-review"
       },
       {
@@ -1268,7 +1300,7 @@
       {
         "id": "edmund-ford-sr-quote-1",
         "quote": "Ford echoed the sentiment and pushed for a delay in voting until Council has more time to discuss the project with xAI representatives.",
-        "source_name": "Commercial Appeal/Beacon Journal",
+        "source_name": "Commercial Appeal/Beacon Journal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/money/business/development/2025/02/04/memphis-city-council-delays-vote-xai-wastewater-facility-deal/78215781007/",
         "context": "Reporter paraphrase of Ford Sr.'s remarks at the Feb. 4, 2025 council meeting on the xAI wastewater land deal. NOTE: no verbatim direct quotes from Ford Sr. were located in any 2024–2026 source; reporters consistently paraphrase him.",
         "verbatim": false
@@ -1276,7 +1308,7 @@
       {
         "id": "edmund-ford-sr-quote-2",
         "quote": "Ford urged the council to recognize the contributions of local organizations and schools ... calling for greater transparency and recognition of these efforts.",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/5731726/Memphis-City/Shelby-County/Tennessee/Councilman-Ford-Highlights-Missed-Opportunities-for-Memphis-Amid-Sanitation-Concerns",
         "context": "Reporter paraphrase of Ford Sr.'s floor remarks at the Aug. 19, 2025 council meeting on sanitation, services, and missed opportunities. NOTE: not a verbatim quote.",
         "verbatim": false
@@ -1311,7 +1343,7 @@
     "mayor_alignment": {
       "relationship": "independent",
       "example": "Ford cooperates with Mayor Paul Young's administration on constituent-facing work — he appeared alongside administration officials at the mayor's 'One Memphis' town hall in Whitehaven in 2024 — but does not hesitate to publicly break with the administration on process grounds. On Feb. 4, 2025, when the mayor's Public Works division backed the $80M xAI wastewater land deal, Ford joined Councilwomen Cooper-Sutton and Walker in speaking out against the lack of transparency and pushed for a two-week delay so the council could meet directly with xAI representatives.",
-      "source_name": "Commercial Appeal/Beacon Journal; City of Memphis govdelivery",
+      "source_name": "Commercial Appeal/Beacon Journal; City of Memphis govdelivery [link is a beaconjournal.com copy; publisher attribution not verified]",
       "source_url": "https://www.beaconjournal.com/story/money/business/development/2025/02/04/memphis-city-council-delays-vote-xai-wastewater-facility-deal/78215781007/"
     },
     "political_style": {
@@ -1322,16 +1354,16 @@
       "style": "Ford speaks in meetings as a measured, senior institutional voice — he rises on process, recognition, and district service rather than ideology, and uses 'transparency' and 'missed opportunities' as his recurring frames. His characteristic move is not a dramatic 'no' but a procedural slowdown: demand more time, more briefings, and more community input.",
       "example_quote": "At the Aug. 19, 2025 meeting he 'took the floor to emphasize the importance of seizing opportunities for the city,' said Memphis was 'losing ground' to Arkansas and Mississippi, and criticized the perception the city wasn't maintaining cleanliness while private entities made the real neighborhood improvements.",
       "example_context": "Reported (not verbatim); no direct Ford Sr. quotes were found in 2024–2026 coverage.",
-      "source_name": "Citizen Portal",
+      "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
       "source_url": "https://citizenportal.ai/articles/5731726/Memphis-City/Shelby-County/Tennessee/Councilman-Ford-Highlights-Missed-Opportunities-for-Memphis-Amid-Sanitation-Concerns"
     }
   },
   {
     "id": "michalyn-easter-thomas",
-    "name": "Michalyn Easter-Thomas",
+    "name": "Dr. Michalyn Easter-Thomas",
     "district": "District 7",
     "took_office": "2020",
-    "leadership_role": "Chairwoman (2027 calendar year, announced by the council Dec. 1, 2026)",
+    "leadership_role": "Chairwoman (2027 calendar year; the Nov 24, 2026 council agenda scheduled the selection of the 2027 Chair, item 18, and the council announced her as 2027 Chairwoman). Not a council officer during 2026.",
     "bio": "Dr. Michalyn Easter-Thomas is a Memphis native, public-school educator (instructional facilitator with Memphis Shelby County Schools, Doctorate of Education from Vanderbilt University), and founder of the North Memphis nonprofit Our Grass Our Roots, which fights gentrification and promotes neighborhood land ownership. She was elected to represent District 7 (Mud Island, Uptown, Frayser, North Memphis) in 2019 and took office in 2020 as the youngest African American ever elected to the Memphis City Council; she won a Nov. 16, 2023 runoff to begin her second term (2024-2027).",
     "voting_bloc": "Consistent progressive-bloc voter: most often votes alongside JB Smiley Jr., Jeff Warren, Jerri Green, Jana Swearengen-Washington, and Yolanda Cooper-Sutton. Evidence: Yes votes together on the contested More for Memphis fiscal-agent item (Dec 3, 2024); co-sponsors of the data center moratorium (Smiley, Green, Swearengen-Washington, Sept 2026); co-proposers of the citation-abatement alternative (Smiley, Green, Swearengen-Washington, Warren, May 2024); co-sponsors of the paid parental leave resolution (Green, Warren, Cooper-Sutton, May 2026).",
     "committees": {
@@ -1343,7 +1375,7 @@
       "budget_taxes": {
         "stance": "Fiscally cautious progressive: she resists broad property-tax hikes as a first resort, preferring revenue alternatives, but ultimately votes for balanced budgets that protect services and worker pay. She pushed the citation-abatement alternative before the FY25 49-cent hike and sponsored the 3%-raise-for-all-workers shift in the FY26 budget process.",
         "evidence": "Co-proposed a one-month citation abatement program (with Green, Smiley, Swearengen-Washington, Warren) to raise funds to avoid the property tax increase, noting over $265 million in outstanding citations since 1991 (Commercial Appeal, 2024-05-27).",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/politics/2024/05/27/memphis-city-council-unions-budget/73632267007/"
       },
       "economic_development_pilots": {
@@ -1367,13 +1399,13 @@
       "neighborhoods_services": {
         "stance": "Hyper-local service delivery champion: she relentlessly pursues capital and programming dollars for community centers and parks in District 7 and North Memphis, using budget and CIP processes to direct bricks-and-mortar investment to disinvested neighborhoods.",
         "evidence": "Introduced the June 9, 2025 budget-committee resolution naming the FY26 CIP line for the Douglas Community Center ('Douglas Community Center is well deserving and needing of a replacement'); earlier secured $100,000 for Greenlaw Community Center programming.",
-        "source_name": "Citizen Portal; Commercial Appeal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record); Commercial Appeal",
         "source_url": "https://citizenportal.ai/articles/6207023/Memphis-City/Shelby-County/Tennessee/Council-committee-names-FY26-CIP-line-for-Douglas-Community-Center"
       },
       "public_safety": {
         "stance": "Prevention-leaning: her public-safety record centers on funding youth programming, community centers, and MPD-partnered community activities over enforcement expansion. In 2020 she pledged to 'be intentional with city policy, regulating excessive force by the police department' — an older quote that reflects her baseline philosophy, though her 2024-2026 record is legislative rather than rhetorical.",
         "evidence": "Led the charge in the FY24 budget for $100,000 for programming at Greenlaw Community Center with activities led by the Memphis Police Department, and in 2023 proposed $250,000 for community-led youth activities at Greenlaw after MPD rescinded curfew-enforcement plans.",
-        "source_name": "Commercial Appeal; WMC Action News 5",
+        "source_name": "Commercial Appeal; WMC Action News 5 [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/local/2023/06/27/memphis-property-tax-stays-flat-public-safety-employees-to-see-base-salary-increase/70348347007/"
       },
       "mlgw_utilities": {
@@ -1395,7 +1427,7 @@
         "date": "2024-06-25",
         "item": "FY25 budget: 49-cent property tax increase and three-year solid waste fee hike. Only Councilman Phillip Spinosa voted against the solid waste fee hike; Easter-Thomas had first co-proposed the citation-abatement alternative to avoid the tax hike, then voted for the final amended package.",
         "position": "Yes",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/government/city/2024/06/25/memphis-2025-budget-tax-increases/74169400007/"
       },
       {
@@ -1411,7 +1443,7 @@
         "date": "2025-04-08",
         "item": "Substitute Ordinance No. 5937 — raise hotel-motel occupancy tax to 4%, restricted to tourism/tourism development.",
         "position": "Yes",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6081112/Memphis-City/Shelby-County/Tennessee/Council-approves-substitute-ordinance-to-raise-hotelmotel-tax-to-4-for-tourism-development"
       },
       {
@@ -1419,7 +1451,7 @@
         "date": "2025-06-10",
         "item": "FY26 budget process: introduced companion resolution to allocate $1,500,000 of FY26 operating budget to the 'Pre-K for All' program (June 24, 2025 committee); had backed the 3% raise for all city employees over the mayor's plan.",
         "position": "Sponsor (public position)",
-        "source_name": "memphistn.gov committee agenda; Commercial Appeal",
+        "source_name": "memphistn.gov committee agenda; Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/local/2025/06/10/memphis-city-2026-budget/84140143007/"
       },
       {
@@ -1427,7 +1459,7 @@
         "date": "2025-08-19",
         "item": "Substitute Ordinance No. 5953 — xAI property-tax revenue reserve fund (25% of xAI taxes for Boxtown/Whitehaven area, capped at $100M, 1% environmental education minimum); full council roll call recorded Easter-Thomas — yes; she also proposed a future community-advisory-board resolution.",
         "position": "Yes",
-        "source_name": "Citizen Portal; Commercial Appeal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record); Commercial Appeal",
         "source_url": "https://citizenportal.ai/articles/6585216/Memphis-City/Shelby-County/Tennessee/Memphis-Council-approves-ordinance-enabling-AI-property-tax-funds-for-community-benefits-adds-1-education-requirement"
       },
       {
@@ -1499,14 +1531,14 @@
       {
         "id": "michalyn-easter-thomas-quote-1",
         "quote": "It is a good effort to have a community advisory board to give that input because we haven't really done anything like this before.",
-        "source_name": "Commercial Appeal / Daily Memphian",
+        "source_name": "Commercial Appeal / Daily Memphian [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/money/business/2025/08/19/elon-musk-xai-in-memphis-tax-reserve-fund/85732791007/",
         "context": "During debate on the xAI tax-revenue reserve fund, proposing a community advisory board resolution; Cooper-Sutton's push to raise the allocation from 25% to 75% had just failed for lack of a second. August 19, 2025."
       },
       {
         "id": "michalyn-easter-thomas-quote-2",
         "quote": "Douglas Community Center is well deserving and needing of a replacement.",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6207023/Memphis-City/Shelby-County/Tennessee/Council-committee-names-FY26-CIP-line-for-Douglas-Community-Center",
         "context": "Introducing a budget-committee resolution to name a FY26 CIP line item for the Douglas Community Center, requesting colleagues' support. June 9, 2025."
       }
@@ -1532,7 +1564,7 @@
     "mayor_alignment": {
       "relationship": "independent",
       "example": "In May 2024 she co-proposed a one-month citation-abatement program explicitly framed as a way to 'avoid a property tax increase' — a direct alternative to Mayor Paul Young's proposed 75-cent property tax hike — alongside Chairman JB Smiley, Jerri Green, Jana Swearengen-Washington, and Jeff Warren. She is not reflexively anti-administration: she voted Yes on Young's aligned 'More for Memphis' fiscal-agent item (Dec 3, 2024) and on his xAI community-benefits ordinance, but pushed beyond his proposal by demanding a community advisory board for the xAI funds.",
-      "source_name": "Commercial Appeal",
+      "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
       "source_url": "https://www.beaconjournal.com/story/news/politics/2024/05/27/memphis-city-council-unions-budget/73632267007/"
     },
     "political_style": {
@@ -1543,7 +1575,7 @@
       "style": "Direct, community-rooted, and disarmingly plain-spoken. In meetings she speaks as a North Memphis organizer and educator rather than a technocrat — favoring moral-clarity framing ('what do our residents get out of this?') and pressing for resident input structures. She is comfortable with awkward conversations ('Things sometimes get uncomfortable... It's not always you go into a community meeting everybody agrees and then you go home smiling and happy,' WMC Action News 5, 2023) and cites first principles about precedent and fairness.",
       "example_quote": "It is a good effort to have a community advisory board to give that input because we haven't really done anything like this before.",
       "example_context": "During the xAI tax reserve fund debate, August 19, 2025.",
-      "source_name": "Commercial Appeal / Daily Memphian",
+      "source_name": "Commercial Appeal / Daily Memphian [link is a beaconjournal.com copy; publisher attribution not verified]",
       "source_url": "https://www.beaconjournal.com/story/money/business/2025/08/19/elon-musk-xai-in-memphis-tax-reserve-fund/85732791007/"
     }
   },
@@ -1577,7 +1609,7 @@
       "neighborhoods_services": {
         "stance": "Champions city workers and neighborhood-level services; his FY27 fight was for sanitation workers' pay, and he frames transparency as letting 'the people decide.'",
         "evidence": "'It's not my job to tell the people what they want. It's my job to propose ideas, have robust conversations and let the people decide' (on stadium oversight).",
-        "source_name": "Commercial Appeal (beaconjournal.com)",
+        "source_name": "Commercial Appeal (beaconjournal.com) [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/sports/college/memphis-tigers/2023/12/04/simmons-bank-liberty-stadium-jb-smiley-memphis-football-asf/71803448007/"
       },
       "public_safety": {
@@ -1631,7 +1663,7 @@
         "date": "2023-12",
         "item": "Resolution seeking city oversight of the Simmons Bank Liberty Stadium renovation (city appointee to the University of Memphis foundation committee; $120M allocation)",
         "position": "public position (sponsor)",
-        "source_name": "Commercial Appeal (beaconjournal.com)",
+        "source_name": "Commercial Appeal (beaconjournal.com) [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/sports/college/memphis-tigers/2023/12/04/simmons-bank-liberty-stadium-jb-smiley-memphis-football-asf/71803448007/"
       },
       {
@@ -1639,7 +1671,7 @@
         "date": "2025-01-21",
         "item": "$250,000 allocation for Riverfront Park improvement and maintenance",
         "position": "Abstain (sole abstention; item passed)",
-        "source_name": "Citizen Portal (AI-generated meeting summary)",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6375138/Memphis-City/Shelby-County/Tennessee/Votes-at-a-glance-key-actions-taken-by-Memphis-City-Council-on-Jan-21-2025"
       },
       {
@@ -1725,7 +1757,7 @@
       {
         "id": "jb-smiley-jr-quote-2",
         "quote": "It's not my job to tell the people what they want. It's my job to propose ideas, have robust conversations and let the people decide.",
-        "source_name": "Commercial Appeal (on Liberty Stadium oversight resolution, Dec 2023)",
+        "source_name": "Commercial Appeal (on Liberty Stadium oversight resolution, Dec 2023) [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/sports/college/memphis-tigers/2023/12/04/simmons-bank-liberty-stadium-jb-smiley-memphis-football-asf/71803448007/"
       }
     ],
@@ -1797,7 +1829,7 @@
         "date": "2025-04-08 (meeting; item reported 2025)",
         "item": "Resolution approving $820,000 sale of Plant Road parcel to support xAI gray-water facility",
         "position": "Yes (framed narrowly as a property sale with committee-added safeguards including a clawback clause)",
-        "source_name": "Citizen Portal (AI-generated meeting summary)",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6124779/Memphis-City/Shelby-County/Tennessee/Memphis-City-Council-approves-820000-sale-of-Plant-Road-parcel-amid-community-concerns-over-XAI-data-center-and-water-use"
       },
       {
@@ -1814,7 +1846,8 @@
         "item": "Motion to hold the alcoholic-beverages code rewrite (Ordinance No. 5934) until April 22, 2025",
         "position": "Yes (voted with Cooper-Sutton, Smiley, Walker, Warren, Canale to hold)",
         "source_name": "Memphis City Council minutes, memphistn.gov",
-        "source_url": "http://memphistn.gov/wp-content/uploads/2025/04/Minutes-04-08-25.pdf"
+        "source_url": "http://memphistn.gov/wp-content/uploads/2025/04/Minutes-04-08-25.pdf",
+        "record_type": "procedural_vote"
       },
       {
         "id": "janika-white-vote-4",
@@ -1878,7 +1911,8 @@
         "item": "Motion to hold Ord. 5986 until Nov 10, 2026 (failed 4-8)",
         "position": "No.",
         "source_name": "Signed council minutes, Oct 20, 2026, p. 8364",
-        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf"
+        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf",
+        "record_type": "procedural_vote"
       },
       {
         "id": "janika-white-vote-12",
@@ -1917,7 +1951,7 @@
       {
         "id": "janika-white-quote-1",
         "quote": "This today is not a vote on a business. It's a vote on a sale of property.",
-        "source_name": "Citizen Portal (Plant Road parcel debate, April 2025)",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record; Plant Road parcel debate, April 2025)",
         "source_url": "https://citizenportal.ai/articles/6124779/Memphis-City/Shelby-County/Tennessee/Memphis-City-Council-approves-820000-sale-of-Plant-Road-parcel-amid-community-concerns-over-XAI-data-center-and-water-use"
       },
       {
@@ -1980,7 +2014,7 @@
       "neighborhoods_services": {
         "stance": "Libraries-and-neighborhoods chair focused on resident-facing services and genuine engagement; insists projects answer to the people who live nearest them.",
         "evidence": "'They live in that community. They are the ones that have been affected for decades' — urging better outreach before xAI-area projects proceed.",
-        "source_name": "Citizen Portal (AI-generated meeting summary)",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6124779/Memphis-City/Shelby-County/Tennessee/Memphis-City-Council-approves-820000-sale-of-Plant-Road-parcel-amid-community-concerns-over-XAI-data-center-and-water-use"
       },
       "public_safety": {
@@ -2026,7 +2060,7 @@
         "date": "2025-04-08 (meeting; item reported 2025)",
         "item": "Resolution approving $820,000 sale of Plant Road parcel to support xAI gray-water facility",
         "position": "Yes (while demanding better community engagement and answers to technical questions)",
-        "source_name": "Citizen Portal (AI-generated meeting summary)",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6124779/Memphis-City/Shelby-County/Tennessee/Memphis-City-Council-approves-820000-sale-of-Plant-Road-parcel-amid-community-concerns-over-XAI-data-center-and-water-use"
       },
       {
@@ -2035,7 +2069,8 @@
         "item": "Motion to hold the alcoholic-beverages code rewrite (Ordinance No. 5934) until April 22, 2025",
         "position": "Yes (voted with Smiley, Walker, Warren, White, Canale to hold)",
         "source_name": "Memphis City Council minutes, memphistn.gov",
-        "source_url": "http://memphistn.gov/wp-content/uploads/2025/04/Minutes-04-08-25.pdf"
+        "source_url": "http://memphistn.gov/wp-content/uploads/2025/04/Minutes-04-08-25.pdf",
+        "record_type": "procedural_vote"
       },
       {
         "id": "yolanda-cooper-sutton-vote-6",
@@ -2203,7 +2238,8 @@
         "item": "Vote to schedule MLGW rate-making hearing on gas and water rate increases (Dec 8, 2026)",
         "position": "Yes. Procedural vote; all members voted yes.",
         "source_name": "Council meeting video, Nov 24, 2026, about 1:49",
-        "source_url": "https://www.youtube.com/watch?v=xnFlTJR4ruM"
+        "source_url": "https://www.youtube.com/watch?v=xnFlTJR4ruM",
+        "record_type": "procedural_vote"
       }
     ],
     "notable_quotes": [
@@ -2216,7 +2252,7 @@
       {
         "id": "yolanda-cooper-sutton-quote-2",
         "quote": "They live in that community. They are the ones that have been affected for decades.",
-        "source_name": "Citizen Portal (Plant Road parcel debate, April 2025)",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record; Plant Road parcel debate, April 2025)",
         "source_url": "https://citizenportal.ai/articles/6124779/Memphis-City/Shelby-County/Tennessee/Memphis-City-Council-approves-820000-sale-of-Plant-Road-parcel-amid-community-concerns-over-XAI-data-center-and-water-use"
       }
     ],
@@ -2246,7 +2282,7 @@
     "name": "Chase Carlisle",
     "district": "Super District 9, Position 1",
     "took_office": "2020",
-    "leadership_role": "none for 2027 (Philip Spinosa announced as 2027 Vice Chairman, Dec. 1, 2026). Previously 2026 Vice Chairman of the Memphis City Council (Vice Chair of the Executive Committee; the Council Vice Chair presides over executive session). Verified on the City of Memphis official district page, which states he 'currently serves as the 2026 Vice Chairman of the Memphis City Council' and 'Vice Chair of the Executive Committee.' Vice chairmanship is annual: in April 2025 the chair was J. Ford Canale, and by April 2026 the chair was Jana Swearengen-Washington with Carlisle as vice chair.",
+    "leadership_role": "Vice Chairman (2026 calendar year; listed as Vice Chairman on the Nov 24, 2026 council agenda; Vice Chair of the Executive Committee; the Council Vice Chair presides over executive session). The City of Memphis district page states he 'currently serves as the 2026 Vice Chairman of the Memphis City Council' and 'Vice Chair of the Executive Committee.' His term ends with 2026: the Nov 24, 2026 agenda scheduled the selection of the 2027 Vice Chair (item 19), and the council announced Philip Spinosa as 2027 Vice Chairman. Vice chairmanship is annual: in April 2025 the chair was J. Ford Canale, and by April 2026 the chair was Jana Swearengen-Washington with Carlisle as vice chair.",
     "bio": "Chase Carlisle is a Memphis real estate professional: senior advisor in the leadership group at Carlisle Corporation (consulting, asset management, development), formerly Director of Real Estate and Development at Carlisle and Executive Vice President of Avison Young; his brother Chance Carlisle is a Memphis real estate developer. He was first elected to the council in 2019 (took office January 2020) and re-elected in October 2023 with 69% of the vote (29,091 votes) to serve through 2027; he sits on the boards of the Memphis Rock 'n Soul Museum, the Memphis Music Hall of Fame, and the Memphis River Parks Partnership, and lives in Memphis with his wife Elizabeth and three children. He is term-limited in 2027: he is serving his second consecutive term (2020-2023, re-elected 2023), and Memphis limits council members to two consecutive terms (2008 charter amendment; extensions rejected by voters in 2018 and 2022). No public statement found on his plans after 2027.",
     "voting_bloc": "Fiscal conservative on budgets and taxes: No on the FY25 budget with the 49-cent increase (June 25, 2024, with Canale, Green, Spinosa and Smiley) and the only No on the FY27 budget (June 23, 2026). On 2026 data-center and labor votes he sides with Canale, Ford, Logan, Warren and White: Yes on the Oct 6 hold, No on the Ord. 5982 moratorium, Yes on Ord. 5986 (Oct 20, 2026), No on the AFSCME impasse resolution (June 23, 2026).",
     "committees": {
@@ -2262,13 +2298,13 @@
       "budget_taxes": {
         "stance": "Budget-chair pragmatist on taxes: he will raise them when he judges the alternative is an unbalanced budget (he shepherded the FY2025 49-cent hike), but his default is to hunt for cuts and revenue re-shuffles first — in 2023 he killed a 29-cent hike by reallocating COVID dollars and other revenues, and in 2026 he opposed any hike for the FY2027 budget.",
         "evidence": "2024: 'Carlisle made an amendment to lower the increase to 49 cents due to cuts... like advertising and publishing and city council travel expenses'; warned that without a balanced budget the city could draw a letter from the Tennessee Comptroller (Commercial Appeal, 6/25/2024).",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/government/city/2024/06/25/memphis-2025-budget-tax-increases/74169400007/"
       },
       "economic_development_pilots": {
         "stance": "Pro-development but wants community-benefit guardrails and discipline on incentives. With xAI, he backed capturing tax revenue for impacted neighborhoods while warning against diluting it across too many programs.",
         "evidence": "During the xAI tax-reserve-fund debate he 'cautioned against spreading the tax proceeds thinly between programs and advised keeping the boundaries narrow' (Commercial Appeal, 7/2025). His family/business background is commercial real estate development.",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/local/2025/07/08/xai-tax-revenue-memphis-neighborhoods/84504810007/"
       },
       "mlgw_utilities": {
@@ -2302,7 +2338,7 @@
         "date": "2024-06-25",
         "item": "FY2025 city budget: 49-cent property tax increase (18.2%) plus solid-waste fee hike to close a ~$64M gap. As budget chair, authored the amendment lowering the mayor's proposed 75-cent increase to 49 cents via cuts, and publicly argued the increases were needed to balance the budget and accelerate Solid Waste's loan repayment 'to the tune of about a million dollars a year.'",
         "position": "Yes",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/government/city/2024/06/25/memphis-2025-budget-tax-increases/74169400007/"
       },
       {
@@ -2318,7 +2354,7 @@
         "date": "2025-08-19",
         "item": "Ordinance creating a tax reserve fund directing a share of xAI/Colossus 2 property-tax revenue to South Memphis communities — co-designed with Mayor Young; cautioned against spreading the proceeds thinly and advised keeping boundaries narrow.",
         "position": "Yes",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/money/business/2025/08/19/elon-musk-xai-in-memphis-tax-reserve-fund/85732791007/"
       },
       {
@@ -2334,7 +2370,7 @@
         "date": "2026-04",
         "item": "Parks & Environment ad hoc committee resolution recommending five-year lease preference for city-owned property — as Vice Chair, supported the resolution as a transparency baseline, arguing it was a preference not an absolute restriction. The resolution failed after Warren's motion to table failed.",
         "position": "Yes",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/7871690/tennessee/shelby-county/memphis-city/tennessee/shelby-county/memphis-city/tennessee/shelby-county/memphis-city/Memphis-City/Shelby-County/Tennessee/Council-rejects-ad-hoc-recommendations-that-would-favor-five-year-leases-for-city-properties"
       },
       {
@@ -2359,7 +2395,8 @@
         "item": "Motion to hold the data-center moratorium to Oct 20 (passed 7-5)",
         "position": "Yes (made the motion). Video 1:37:59.",
         "source_name": "Memphis City Council official YouTube, Oct 6, 2026",
-        "source_url": "https://www.youtube.com/watch?v=1SHov0hrkss&t=5879s"
+        "source_url": "https://www.youtube.com/watch?v=1SHov0hrkss&t=5879s",
+        "record_type": "procedural_vote"
       },
       {
         "id": "chase-carlisle-vote-9",
@@ -2375,7 +2412,8 @@
         "item": "Motion to hold Ord. 5986 (failed 4-8)",
         "position": "No. Minutes p. 8364.",
         "source_name": "Memphis City Council minutes, Oct 20, 2026",
-        "source_url": "https://memphis.granicus.com/MinutesViewer.php?view_id=6&clip_id=10922&doc_id=846dbbec-e44a-11f1-9c50-005056a84798"
+        "source_url": "https://memphis.granicus.com/MinutesViewer.php?view_id=6&clip_id=10922&doc_id=846dbbec-e44a-11f1-9c50-005056a84798",
+        "record_type": "procedural_vote"
       },
       {
         "id": "chase-carlisle-vote-11",
@@ -2429,7 +2467,7 @@
       {
         "id": "chase-carlisle-quote-2",
         "quote": "I believe that we have met the commitments we wanted to as a council for this year without the need for a property tax increase.",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/local/2023/06/27/memphis-property-tax-stays-flat-public-safety-employees-to-see-base-salary-increase/70348347007/",
         "context": "As budget chair proposing a status-quo property tax during the FY2024 budget debate, June 2023"
       }
@@ -2500,7 +2538,7 @@
       "housing": {
         "stance": "Supports homeownership assistance as an affordability lever, pushed as a council priority during his chairmanship.",
         "evidence": "In Sept. 2025 he announced the council would allocate FY2026 budget funds for a down-payment assistance program for potential homebuyers in partnership with the Housing and Community Development office.",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/7085059/Memphis-City/Shelby-County/Tennessee/Memphis-Council-to-allocate-FY26-funds-for-down-payment-assistance-program"
       },
       "mlgw_utilities": {
@@ -2542,7 +2580,7 @@
         "date": "2025-03-24",
         "item": "Labor impasse ordinance (economic-item arbitration procedure); voted Yes on Smiley amendment streamlining to mediation plus a single reviewer — passed 7-3.",
         "position": "Yes",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/7731531/tennessee/shelby-county/memphis-city/tennessee/shelby-county/memphis-city/tennessee/shelby-county/memphis-city/tennessee/shelby-county/memphis-city/tennessee/shelby-county/memphis-city/tennessee/shelby-county/memphis-city/Memphis-City/Shelby-County/Tennessee/Council-approves-amended-ordinance-on-arbitration-of-labor-disputes-after-weeks-of-debate"
       },
       {
@@ -2550,7 +2588,7 @@
         "date": "2025-08 (exact date unverified)",
         "item": "Ordinance No. 5953 redirecting property-tax revenue from specified AI-infrastructure parcels to public-purpose neighborhood spending (xAI ROI community benefits).",
         "position": "Yes",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6585216/Memphis-City/Shelby-County/Tennessee/Memphis-Council-approves-ordinance-enabling-AI-property-tax-funds-for-community-benefits-adds-1-education-requirement"
       },
       {
@@ -2558,7 +2596,7 @@
         "date": "2024-06-25",
         "item": "FY2025 budget package — 49-cent property tax increase (cut from Mayor Young's proposed 75 cents) and solid waste fee increase.",
         "position": "Yes",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/government/city/2024/06/25/memphis-2025-budget-tax-increases/74169400007/"
       },
       {
@@ -2623,7 +2661,8 @@
         "item": "Motion to hold the moratorium to Oct 20, 2026 (passed)",
         "position": "Yes. Clerk's roll call at 1:37:59 in the official video.",
         "source_name": "Memphis City Council official YouTube, Oct 6, 2026",
-        "source_url": "https://www.youtube.com/watch?v=1SHov0hrkss&t=5879s"
+        "source_url": "https://www.youtube.com/watch?v=1SHov0hrkss&t=5879s",
+        "record_type": "procedural_vote"
       },
       {
         "id": "j-ford-canale-vote-13",
@@ -2639,7 +2678,8 @@
         "item": "Motion to hold Ord. 5986 until Nov 10, 2026 (failed 4-8)",
         "position": "No (made the motion but voted No). Minutes p. 8364.",
         "source_name": "Memphis City Council minutes, Oct 20, 2026",
-        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf"
+        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf",
+        "record_type": "procedural_vote"
       },
       {
         "id": "j-ford-canale-vote-15",
@@ -2702,7 +2742,7 @@
     "mayor_alignment": {
       "relationship": "ally",
       "example": "In his final 2025 chairman's address he publicly credited the cooperative relationship with the mayor's office: 'I am especially proud of the partnership between the Memphis City Council and mayor Paul Young's administration. Together, we have demonstrated that progress happens when the legislative and executive branches work collaboratively, not in silos.' He presided as chairman over passage of Young's flat FY2026 budget and its June 2025 tax-levy ordinance without a rate increase.",
-      "source_name": "Citizen Portal",
+      "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
       "source_url": "https://citizenportal.ai/articles/7263247/Memphis-City/Shelby-County/Tennessee/Memphis-Council-Chairman-Ford-Canale-Emphasizes-Public-Safety-Partnership-in-Final-2025-Address"
     },
     "political_style": {
@@ -2713,13 +2753,13 @@
       "style": "Plainspoken, pragmatic, and relentlessly on-message: in meetings he talks like an operations manager, not an orator — short declarative sentences, single-goal framing ('one goal and only one goal'), and frequent credit-sharing with colleagues, the administration, and residents. As chairman his recaps were stewardship speeches about responsibility, public safety as 'the foundation,' and council-mayor partnership.",
       "example_quote": "This marks my final recap as chairman of the Memphis City Council in 2025. ... Public safety has been at the center of that work. It is the foundation upon which opportunity, economic growth, and quality of life are built.",
       "example_context": "Final recap address as 2025 chairman.",
-      "source_name": "Citizen Portal",
+      "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
       "source_url": "https://citizenportal.ai/articles/7263247/Memphis-City/Shelby-County/Tennessee/Memphis-Council-Chairman-Ford-Canale-Emphasizes-Public-Safety-Partnership-in-Final-2025-Address"
     }
   },
   {
     "id": "jeff-warren",
-    "name": "Jeff Warren",
+    "name": "Dr. Jeff Warren",
     "district": "Super District 9, Position 3",
     "took_office": "2020",
     "leadership_role": "none — council-wide leadership as of 2026: Chairwoman Jana Swearengen-Washington, Vice Chairman Chase Carlisle (per Jan 13, 2026 council recap and April 14, 2026 minutes). Warren holds no full-council leadership post.",
@@ -2797,7 +2837,7 @@
         "date": "2024-05",
         "item": "One-month citation abatement/amnesty program to raise revenue as an alternative to Mayor Young's proposed 75-cent property tax increase — co-proposer (with Smiley, Green, Swearengen-Washington, Easter-Thomas).",
         "position": "Co-proposer (public position)",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/politics/2024/05/27/memphis-city-council-unions-budget/73632267007/"
       },
       {
@@ -2821,7 +2861,7 @@
         "date": "2025-08",
         "item": "Substitute Ordinance 5,953 — redirecting property-tax revenue from specified AI/data-center parcels to public-purpose neighborhood spending (with 1% education requirement) — recorded in unanimous roll-call final passage.",
         "position": "Yes",
-        "source_name": "Citizen Portal",
+        "source_name": "Citizen Portal (AI-generated meeting summary, not an official record)",
         "source_url": "https://citizenportal.ai/articles/6585216/Memphis-City/Shelby-County/Tennessee/Memphis-Council-approves-ordinance-enabling-AI-property-tax-funds-for-community-benefits-adds-1-education-requirement"
       },
       {
@@ -2829,7 +2869,7 @@
         "date": "2025-12-16",
         "item": "Resolution approving additional 2% raise for Memphis firefighters ($1.77M, restoring the two-year raise plan) — voted in the 8-3-2 majority.",
         "position": "Yes",
-        "source_name": "Commercial Appeal",
+        "source_name": "Commercial Appeal [link is a beaconjournal.com copy; publisher attribution not verified]",
         "source_url": "https://www.beaconjournal.com/story/news/local/2025/12/16/memphis-city-council-passes-firefighter-raises/87777419007/"
       },
       {
@@ -2854,7 +2894,8 @@
         "item": "Vote against holding Ord. 5986",
         "position": "No. The motion to hold Ord. 5986 failed.",
         "source_name": "Signed minutes, Oct 20, 2026, p. 8364",
-        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf"
+        "source_url": "https://memphistn.gov/wp-content/uploads/2026/11/signed-10-20-26-minutes.pdf",
+        "record_type": "procedural_vote"
       },
       {
         "id": "jeff-warren-vote-10",

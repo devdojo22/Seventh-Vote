@@ -8,6 +8,8 @@ class SimulationRun(models.Model):
     class Status(models.TextChoices):
         RUNNING = "running", "Running"
         DONE = "done", "Done"
+        # M4: some members answered and some didn't; the answers are kept and the rest are in `failures`.
+        PARTIAL = "partial", "Partial"
         FAILED = "failed", "Failed"
 
     class Kind(models.TextChoices):
@@ -30,6 +32,13 @@ class SimulationRun(models.Model):
     # Which page made the run. Null ("not recorded") on runs saved before it was recorded whose kind can't be told
     # for certain from what they stored (migration 0004).
     kind = models.CharField(max_length=10, choices=Kind.choices, null=True, blank=True)
+    # M4: the members pitched who have no answer, one entry each (simulation.services.member_failure), so that
+    # only they are asked again on a retry. Empty when every member answered, and on runs saved before M4.
+    failures = models.JSONField(default=list, blank=True)
+    # M4: the session's action rule id, kept so a retry can count the vote once every member has answered.
+    action_rule = models.CharField(max_length=200, blank=True)
+    # M4: when the run last started or finished work (a retry included). Null on runs saved before it.
+    updated_at = models.DateTimeField(auto_now=True, null=True)
 
     class Meta:
         db_table = "simulation_runs"

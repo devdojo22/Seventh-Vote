@@ -1,13 +1,35 @@
+import calendar
+from datetime import date
+
 import numpy as np
 from django.conf import settings
 from pgvector.django import CosineDistance
 from ai.embeddings import DossierEmbedder
 from ai.models import DossierEmbedding
+from council.models import DatePrecision, KeyRecord
 
 ISSUE_POSITION = "issue_position"
+KEY_RECORD = "key_record"
 
 
-def find_evidence(version, agenda_text, k=None, agenda_embedding=None, *, topic=None, diverse=False):
+def known_before(record, cutoff):
+    """Whether a key record certainly happened before `cutoff` (a date): its whole dated period (the day, month or
+    year its date_precision gives) ends before the cutoff. A record without a date, or of unknown precision, can't
+    be shown to, so it is not."""
+    if record.date is None or record.date_precision == DatePrecision.UNKNOWN:
+        return False
+    if record.date_precision == DatePrecision.YEAR:
+        end = date(record.date.year, 12, 31)
+    elif record.date_precision == DatePrecision.MONTH:
+        end = date(record.date.year, record.date.month,
+                   calendar.monthrange(record.date.year, record.date.month)[1])
+    else:
+        end = record.date
+    return end < cutoff
+
+
+def find_evidence(version, agenda_text, k=None, agenda_embedding=None, *, topic=None, diverse=False, cutoff=None,
+                  exclude_terms=()):
     """The k pieces of this dossier version closest to the agenda text, best first; k defaults to
     settings.SIMULATION_EVIDENCE_COUNT. Pass `agenda_embedding` (DossierEmbedder.embed_question of the same text)
     when searching several versions for one agenda, so the text is embedded once.
@@ -17,6 +39,13 @@ def find_evidence(version, agenda_text, k=None, agenda_embedding=None, *, topic=
              a found piece, so there are at most k + 1 pieces, and none twice.
     diverse: choose the k pieces by maximal marginal relevance (see most_relevant_and_diverse) instead of plain
              closest-first. Off, the default, is the original search.
+
+    cutoff:  a date, for an evaluation against a past vote (simulation.evaluation): only key records that
+             known_before() the cutoff can be found. Every other piece (quotes, issue positions, profile, style,
+             bloc) has no date, so none of them can, and no topic issue position is added. None, the default,
+             searches everything.
+    exclude_terms: pieces whose text contains any of these (case ignored) can't be found, e.g. the result of the
+             vote being evaluated.
 
     Each piece gets a `score` (1 = same meaning, 0 = unrelated) and `pinned` (True for the topic's issue position,
     whether it was added or already found)."""
@@ -34,6 +63,11 @@ def find_evidence(version, agenda_text, k=None, agenda_embedding=None, *, topic=
         .annotate(distance=CosineDistance("embedding", agenda_embedding))
         .order_by("distance", "id")  # id breaks ties, so the same data always gives the same evidence order
     )
+    if cutoff is not None:
+        dated = [str(r.lineage_id) for r in KeyRecord.objects.filter(version=version) if known_before(r, cutoff)]
+        closest_first = closest_first.filter(kind=KEY_RECORD, source_id__in=dated)
+    for term in exclude_terms:
+        closest_first = closest_first.exclude(text__icontains=term)
     if diverse:
         pool = list(closest_first[:max(k, settings.SIMULATION_EVIDENCE_POOL)])
         pieces = most_relevant_and_diverse(pool, k, settings.SIMULATION_EVIDENCE_DIVERSITY)

@@ -48,3 +48,11 @@ class AgendaSerializer(serializers.Serializer):
         required=False, child=serializers.CharField(max_length=200), max_length=20
     )
     context = AgendaContextSerializer(required=False)
+
+
+class ThresholdQuerySerializer(serializers.Serializer):
+    """M6: the query of GET /api/simulations/threshold, the attendance the Session form has so far."""
+
+    present = serializers.IntegerField(min_value=0)
+    recused = serializers.IntegerField(min_value=0, default=0)
+    actionRule = serializers.CharField(required=False)

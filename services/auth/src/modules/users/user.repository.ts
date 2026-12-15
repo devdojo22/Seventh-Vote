@@ -6,7 +6,6 @@ export interface UserRepository {
   findByEmail(email: string): Promise<User | null>;
   findById(id: string): Promise<User | null>;
   findByIdWithMemberships(id: string): Promise<UserWithMemberships | null>;
-  markEmailVerified(id: string, at: Date): Promise<void>;
 }
 
 export class PrismaUserRepository implements UserRepository {
@@ -25,13 +24,6 @@ export class PrismaUserRepository implements UserRepository {
     return this.prisma.user.findUnique({
       where: { id },
       include: { memberships: { where: { workspace: { archivedAt: null } }, orderBy: { createdAt: 'asc' } } },
-    });
-  }
-
-  async markEmailVerified(id: string, at: Date): Promise<void> {
-    await this.prisma.user.updateMany({
-      where: { id, emailVerifiedAt: null },
-      data: { emailVerifiedAt: at },
     });
   }
 }

@@ -103,3 +103,12 @@ class SettingsTests(SimpleTestCase):
         ):
             with self.subTest(env=env), self.assertRaises(ImproperlyConfigured):
                 load_settings(**env)
+
+    def test_the_healthcheck_host_is_always_allowed(self):
+        # services/api/Dockerfile's HEALTHCHECK sends Host "api"; a deployment listing only its domain must still
+        # become healthy, or the gateway (depends_on api: service_healthy) never starts.
+        self.assertEqual(
+            load_settings(DJANGO_ALLOWED_HOSTS="app.example.com")["ALLOWED_HOSTS"], ["app.example.com", "api"]
+        )
+        self.assertEqual(load_settings(DJANGO_ALLOWED_HOSTS="localhost,api")["ALLOWED_HOSTS"], ["localhost", "api"])
+        self.assertEqual(load_settings()["ALLOWED_HOSTS"], ["localhost", "api"])

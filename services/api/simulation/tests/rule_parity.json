@@ -1,0 +1,169 @@
+{
+  "about": "Shared, hand-worked cases for the vote math done on both sides: the server (simulation.voting.action_rules and threshold_for, checked by test_rule_parity.py) and the Session form's threshold preview in React (lib/council-profile.ts actionRulesFor and lib/simulation/thresholds.ts thresholdFor, checked by frontend/src/lib/simulation/rule-parity.test.ts). Change a rule on one side and its test fails until the other side and these cases agree again.",
+  "ruleCases": [
+    {
+      "name": "saved rules with every kind of action; bad and repeated actions are left out",
+      "seatCount": 13,
+      "voteRules": {
+        "bodySize": 13,
+        "majorityThreshold": 7,
+        "quorum": 7,
+        "recusal": "present",
+        "tieBreak": "chair",
+        "actions": [
+          {"id": "censure", "label": "Censure of a member", "threshold": {"type": "count", "needed": 9}, "note": "Rules of Procedure", "verified": true},
+          {"id": "override", "label": "Override a veto", "threshold": {"type": "fraction", "numerator": 2, "denominator": 3, "of": "seats"}, "note": "", "verified": false},
+          {"id": "suspend", "label": "Suspend the rules", "threshold": {"type": "fraction", "numerator": 3, "denominator": 5, "of": "present"}, "note": "", "verified": true},
+          {"id": "defer", "label": "Defer an item", "threshold": {"type": "present_majority"}, "note": "", "verified": true},
+          {"id": "consent", "label": "Consent agenda", "threshold": {"type": "consent"}, "note": "", "verified": true},
+          {"id": "censure", "label": "Censure, repeated", "threshold": {"type": "count", "needed": 10}, "note": "", "verified": true},
+          {"id": "ordinary", "label": "Ordinary, repeated", "threshold": {"type": "count", "needed": 5}, "note": "", "verified": true},
+          {"id": "too_big", "label": "Fraction over one", "threshold": {"type": "fraction", "numerator": 4, "denominator": 3, "of": "seats"}, "note": "", "verified": true},
+          {"id": "zero", "label": "Zero votes", "threshold": {"type": "count", "needed": 0}, "note": "", "verified": true},
+          {"id": "", "label": "No id", "threshold": {"type": "consent"}, "note": "", "verified": true},
+          {"id": "no_label", "label": "", "threshold": {"type": "consent"}, "note": "", "verified": true}
+        ]
+      },
+      "expected": [
+        {"id": "ordinary", "label": "Ordinary ordinance or resolution", "basis": "full", "needed": 7, "verified": true, "note": "From this workspace’s vote rules"},
+        {"id": "censure", "label": "Censure of a member", "basis": "full", "needed": 9, "verified": true, "note": "Rules of Procedure"},
+        {"id": "override", "label": "Override a veto", "basis": "full", "needed": 9, "verified": false, "note": ""},
+        {"id": "suspend", "label": "Suspend the rules", "basis": "present", "fraction": {"numerator": 3, "denominator": 5}, "verified": true, "note": ""},
+        {"id": "defer", "label": "Defer an item", "basis": "present", "verified": true, "note": ""},
+        {"id": "consent", "label": "Consent agenda", "basis": "consent", "verified": true, "note": ""}
+      ]
+    },
+    {
+      "name": "fractions of seats round up",
+      "seatCount": 10,
+      "voteRules": {
+        "bodySize": 10,
+        "majorityThreshold": 6,
+        "quorum": 6,
+        "recusal": "excluded",
+        "tieBreak": "fails",
+        "actions": [
+          {"id": "three_quarters", "label": "Three quarters", "threshold": {"type": "fraction", "numerator": 3, "denominator": 4, "of": "seats"}, "note": "", "verified": true},
+          {"id": "unanimous", "label": "Unanimous", "threshold": {"type": "fraction", "numerator": 1, "denominator": 1, "of": "seats"}, "note": "", "verified": true}
+        ]
+      },
+      "expected": [
+        {"id": "ordinary", "label": "Ordinary ordinance or resolution", "basis": "full", "needed": 6, "verified": true, "note": "From this workspace’s vote rules"},
+        {"id": "three_quarters", "label": "Three quarters", "basis": "full", "needed": 8, "verified": true, "note": ""},
+        {"id": "unanimous", "label": "Unanimous", "basis": "full", "needed": 10, "verified": true, "note": ""}
+      ]
+    },
+    {
+      "name": "no vote rules yet, 13 members: working inference",
+      "seatCount": 13,
+      "voteRules": null,
+      "expected": [
+        {"id": "ordinary", "label": "Ordinary ordinance or resolution", "basis": "full", "needed": 7, "verified": false, "note": "Working inference only · a majority of seats until this workspace’s vote rules are set"},
+        {"id": "defer_drop", "label": "Defer or drop item", "basis": "present", "verified": false, "note": "Working inference only · majority of members present"},
+        {"id": "consent", "label": "Consent-routed item", "basis": "consent", "verified": false, "note": "Working inference only · one objection removes the item from consent"}
+      ]
+    },
+    {
+      "name": "no vote rules yet, 12 members: a majority of an even council",
+      "seatCount": 12,
+      "voteRules": null,
+      "expected": [
+        {"id": "ordinary", "label": "Ordinary ordinance or resolution", "basis": "full", "needed": 7, "verified": false, "note": "Working inference only · a majority of seats until this workspace’s vote rules are set"},
+        {"id": "defer_drop", "label": "Defer or drop item", "basis": "present", "verified": false, "note": "Working inference only · majority of members present"},
+        {"id": "consent", "label": "Consent-routed item", "basis": "consent", "verified": false, "note": "Working inference only · one objection removes the item from consent"}
+      ]
+    }
+  ],
+  "thresholdCases": [
+    {
+      "name": "full membership: fixed whoever is present",
+      "rule": {"id": "ordinary", "label": "Ordinary", "basis": "full", "needed": 7, "verified": true, "note": "Rule note"},
+      "present": 6, "seats": 13, "recused": 0, "procedure": {"recusal": "excluded", "tieBreak": "fails"},
+      "expected": {"ruleId": "ordinary", "verified": true, "note": "Rule note", "abstentions": 0, "basis": "full", "needed": 7, "denominator": 13, "reachable": true, "label": "7 of 13"}
+    },
+    {
+      "name": "full membership needing more than the seats can't be met",
+      "rule": {"id": "big", "label": "Big", "basis": "full", "needed": 14, "verified": false, "note": "Rule note"},
+      "present": 13, "seats": 13, "recused": 0, "procedure": {"recusal": "excluded", "tieBreak": "fails"},
+      "expected": {"ruleId": "big", "verified": false, "note": "Rule note", "abstentions": 0, "basis": "full", "needed": 14, "denominator": 13, "reachable": false, "label": "14 of 13"}
+    },
+    {
+      "name": "consent: any one member",
+      "rule": {"id": "consent", "label": "Consent", "basis": "consent", "verified": true, "note": "Rule note"},
+      "present": 8, "seats": 13, "recused": 0, "procedure": {"recusal": "excluded", "tieBreak": "fails"},
+      "expected": {"ruleId": "consent", "verified": true, "note": "Rule note", "abstentions": 0, "basis": "consent", "needed": 1, "denominator": 8, "reachable": true, "label": "Any 1 member"}
+    },
+    {
+      "name": "consent with nobody present",
+      "rule": {"id": "consent", "label": "Consent", "basis": "consent", "verified": true, "note": "Rule note"},
+      "present": 0, "seats": 13, "recused": 0, "procedure": {"recusal": "excluded", "tieBreak": "fails"},
+      "expected": {"ruleId": "consent", "verified": true, "note": "Rule note", "abstentions": 0, "basis": "consent", "needed": 1, "denominator": 0, "reachable": false, "label": "Any 1 member"}
+    },
+    {
+      "name": "majority present, even count, a tie fails: half plus one",
+      "rule": {"id": "defer", "label": "Defer", "basis": "present", "verified": true, "note": "Rule note"},
+      "present": 8, "seats": 13, "recused": 0, "procedure": {"recusal": "excluded", "tieBreak": "fails"},
+      "expected": {"ruleId": "defer", "verified": true, "note": "Rule note", "abstentions": 0, "basis": "present", "needed": 5, "denominator": 8, "reachable": true, "label": "5 of 8 present"}
+    },
+    {
+      "name": "majority present, even count, a tie passes: half",
+      "rule": {"id": "defer", "label": "Defer", "basis": "present", "verified": true, "note": "Rule note"},
+      "present": 8, "seats": 13, "recused": 0, "procedure": {"recusal": "excluded", "tieBreak": "passes"},
+      "expected": {"ruleId": "defer", "verified": true, "note": "Rule note", "abstentions": 0, "basis": "present", "needed": 4, "denominator": 8, "reachable": true, "label": "4 of 8 present"}
+    },
+    {
+      "name": "majority present, odd count, a tie passes: rounds up",
+      "rule": {"id": "defer", "label": "Defer", "basis": "present", "verified": true, "note": "Rule note"},
+      "present": 7, "seats": 13, "recused": 0, "procedure": {"recusal": "excluded", "tieBreak": "passes"},
+      "expected": {"ruleId": "defer", "verified": true, "note": "Rule note", "abstentions": 0, "basis": "present", "needed": 4, "denominator": 7, "reachable": true, "label": "4 of 7 present"}
+    },
+    {
+      "name": "the chair decides a tie: noted only when a tie is possible",
+      "rule": {"id": "defer", "label": "Defer", "basis": "present", "verified": true, "note": "Rule note"},
+      "present": 8, "seats": 13, "recused": 0, "procedure": {"recusal": "excluded", "tieBreak": "chair"},
+      "expected": {"ruleId": "defer", "verified": true, "note": "Rule note · a tie is decided by the chair", "abstentions": 0, "basis": "present", "needed": 5, "denominator": 8, "reachable": true, "label": "5 of 8 present"}
+    },
+    {
+      "name": "the chair decides a tie: odd count, no tie possible, no note",
+      "rule": {"id": "defer", "label": "Defer", "basis": "present", "verified": true, "note": "Rule note"},
+      "present": 7, "seats": 13, "recused": 0, "procedure": {"recusal": "excluded", "tieBreak": "chair"},
+      "expected": {"ruleId": "defer", "verified": true, "note": "Rule note", "abstentions": 0, "basis": "present", "needed": 4, "denominator": 7, "reachable": true, "label": "4 of 7 present"}
+    },
+    {
+      "name": "recused members counted as present raise the count",
+      "rule": {"id": "defer", "label": "Defer", "basis": "present", "verified": true, "note": "Rule note"},
+      "present": 8, "seats": 13, "recused": 2, "procedure": {"recusal": "present", "tieBreak": "fails"},
+      "expected": {"ruleId": "defer", "verified": true, "note": "Rule note · 2 recused members counted as present", "abstentions": 2, "basis": "present", "needed": 6, "denominator": 10, "reachable": true, "label": "6 of 10 present"}
+    },
+    {
+      "name": "one recused member counted as present: singular",
+      "rule": {"id": "defer", "label": "Defer", "basis": "present", "verified": true, "note": "Rule note"},
+      "present": 5, "seats": 13, "recused": 1, "procedure": {"recusal": "present", "tieBreak": "fails"},
+      "expected": {"ruleId": "defer", "verified": true, "note": "Rule note · 1 recused member counted as present", "abstentions": 1, "basis": "present", "needed": 4, "denominator": 6, "reachable": true, "label": "4 of 6 present"}
+    },
+    {
+      "name": "recused members excluded: they don't count",
+      "rule": {"id": "defer", "label": "Defer", "basis": "present", "verified": true, "note": "Rule note"},
+      "present": 8, "seats": 13, "recused": 3, "procedure": {"recusal": "excluded", "tieBreak": "fails"},
+      "expected": {"ruleId": "defer", "verified": true, "note": "Rule note", "abstentions": 0, "basis": "present", "needed": 5, "denominator": 8, "reachable": true, "label": "5 of 8 present"}
+    },
+    {
+      "name": "fraction of those present rounds up, and a fraction never gets the chair note",
+      "rule": {"id": "suspend", "label": "Suspend", "basis": "present", "fraction": {"numerator": 3, "denominator": 5}, "verified": true, "note": "Rule note"},
+      "present": 8, "seats": 13, "recused": 0, "procedure": {"recusal": "excluded", "tieBreak": "chair"},
+      "expected": {"ruleId": "suspend", "verified": true, "note": "Rule note", "abstentions": 0, "basis": "present", "needed": 5, "denominator": 8, "reachable": true, "label": "5 of 8 present"}
+    },
+    {
+      "name": "a fraction of nobody present: at least one vote, can't be met",
+      "rule": {"id": "two_thirds", "label": "Two thirds", "basis": "present", "fraction": {"numerator": 2, "denominator": 3}, "verified": true, "note": "Rule note"},
+      "present": 0, "seats": 13, "recused": 0, "procedure": {"recusal": "excluded", "tieBreak": "fails"},
+      "expected": {"ruleId": "two_thirds", "verified": true, "note": "Rule note", "abstentions": 0, "basis": "present", "needed": 1, "denominator": 0, "reachable": false, "label": "No members present"}
+    },
+    {
+      "name": "only recused members counted as present: a count, but nobody can vote",
+      "rule": {"id": "defer", "label": "Defer", "basis": "present", "verified": true, "note": ""},
+      "present": 0, "seats": 13, "recused": 2, "procedure": {"recusal": "present", "tieBreak": "fails"},
+      "expected": {"ruleId": "defer", "verified": true, "note": "2 recused members counted as present", "abstentions": 2, "basis": "present", "needed": 2, "denominator": 2, "reachable": false, "label": "2 of 2 present"}
+    }
+  ]
+}

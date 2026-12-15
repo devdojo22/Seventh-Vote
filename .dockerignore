@@ -1,0 +1,7 @@
+# For builds whose context is the repository root (gateway/Dockerfile). Send only what they need: never .env,
+# .git, the database or the other services. The other services build from their own folders.
+*
+!frontend
+!gateway
+frontend/node_modules
+frontend/dist

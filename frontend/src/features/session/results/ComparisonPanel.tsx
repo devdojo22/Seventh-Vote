@@ -72,8 +72,9 @@ function ComparisonResults({
             Projected
           </strong>
           <span className="text-muted">
-            {predicted.yes} yes · {predicted.no} no · {predicted.undecided} undecided — the item{' '}
-            {OUTCOME_LABELS[predicted.outcome]}
+            {predicted.yes} yes · {predicted.no} no ·{' '}
+            {predicted.abstain > 0 && <>{predicted.abstain} abstain · </>}
+            {predicted.undecided} undecided — the item {OUTCOME_LABELS[predicted.outcome]}
           </span>
         </div>
         <div className="rounded-xl bg-paper px-4 py-3 text-[13px]">
@@ -113,7 +114,8 @@ function ComparisonResults({
       <div className="flex flex-col gap-3 border-t border-line2 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs leading-relaxed text-muted">
           A call is a match when the member’s yes or not-yes (no or abstain) matches the projection;
-          undecided members are not called. {SESSION_ONLY}
+          a projected abstention is scored the same way, as not yes. Undecided members are not
+          called. {SESSION_ONLY}
         </p>
         <Button variant="secondary" onClick={onEdit}>
           Edit votes

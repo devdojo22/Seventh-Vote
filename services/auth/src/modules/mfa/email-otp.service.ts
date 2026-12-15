@@ -137,8 +137,7 @@ export class EmailOtpService {
     if (!(await this.deps.challenges.claimAttempt(challengeId, now, OTP_MAX_ATTEMPTS))) {
       const current = await this.deps.challenges.findById(challengeId);
       const exhausted =
-        current !== null &&
-        current.consumedAt === null &&
+        current?.consumedAt === null &&
         current.revokedAt === null &&
         current.expiresAt > now &&
         current.attempts >= OTP_MAX_ATTEMPTS;

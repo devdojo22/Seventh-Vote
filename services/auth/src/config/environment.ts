@@ -91,6 +91,11 @@ const environmentSchema = z.object({
   INVITATION_TTL_HOURS: optional(z.coerce.number().int().min(1).max(336).default(72)),
 
   COOKIE_SECURE: booleanFlag,
+
+  // Proxies in front of this service that add to X-Forwarded-For: the gateway (1, local), or the host's web server
+  // and the gateway (2, production). More than are really there lets a client forge its IP past the rate limits;
+  // fewer makes every client share the nearest proxy's IP, and so one rate limit.
+  TRUST_PROXY_HOPS: optional(z.coerce.number().int().min(0).max(5).default(1)),
 });
 
 export type NodeEnvironment = 'development' | 'production' | 'test';
@@ -136,6 +141,7 @@ export interface AppConfig {
   readonly appBaseUrl: string;
   readonly cookieSecure: boolean;
   readonly invitationTtlMs: number;
+  readonly trustProxyHops: number;
 }
 
 export class ConfigurationError extends Error {
@@ -194,5 +200,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     appBaseUrl: e.APP_BASE_URL,
     cookieSecure: e.COOKIE_SECURE,
     invitationTtlMs: e.INVITATION_TTL_HOURS * MS_PER_HOUR,
+    trustProxyHops: e.TRUST_PROXY_HOPS,
   });
 }

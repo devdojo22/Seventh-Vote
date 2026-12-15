@@ -1,9 +1,9 @@
 import { STANCES } from '@/data/stances';
 import type { SessionRun } from '@/features/simulation/simulation-api';
 import { ResponseContractError } from '@/lib/api/http';
-import { stanceScore } from '@/lib/simulation/member-rows';
 import type { Member } from '@/types/member';
 import {
+  ABSTAIN,
   WHIP_GROUPS,
   type ActionRule,
   type MemberRow,
@@ -36,7 +36,6 @@ function memberRows(run: SessionRun, members: readonly Member[]): Map<string, Me
         member,
         participation: 'present',
         stance: answer.stance,
-        score: stanceScore(answer.stance),
         confidence: answer.confidence,
         answer,
       });
@@ -45,7 +44,6 @@ function memberRows(run: SessionRun, members: readonly Member[]): Map<string, Me
         member,
         participation,
         stance: null,
-        score: 0,
         confidence: null,
         answer: null,
       });
@@ -64,7 +62,9 @@ function tallySegments(
   memberCount: number,
 ): TallySegment[] {
   const share = (n: number) => (memberCount ? (n / memberCount) * 100 : 0);
-  const segments: TallySegment[] = STANCES.map((stance) => ({
+  const segments: TallySegment[] = STANCES.filter(
+    (stance) => stance.label !== ABSTAIN || tally[ABSTAIN] > 0,
+  ).map((stance) => ({
     key: stance.label,
     label: stance.label,
     count: tally[stance.label],
@@ -150,6 +150,10 @@ export function toSessionAnalysis(
     evidenceGap: {
       members: server.evidenceGap.members.map(presentRow),
       decisive: server.evidenceGap.decisive,
+    },
+    abstentions: {
+      members: server.abstentions.members.map(presentRow),
+      rule: server.abstentions.rule,
     },
     quorum: server.quorum,
     whip: { ...server.whip, groups, flipPath: server.whip.flipPath.map(presentRow) },

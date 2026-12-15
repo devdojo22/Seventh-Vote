@@ -1,8 +1,10 @@
-Django>=5.1,<6
-djangorestframework>=3.15
-psycopg[binary]>=3.2
-pgvector>=0.3
-PyJWT>=2.8
-anthropic
-gunicorn>=23
-fastembed>=0.9,<0.10  # M4/03: local embedding model (ONNX, CPU)
+# Exact versions, checked with pip-audit (M6, 2026-12-15). To update: change a version, rebuild,
+# run the tests and pip-audit again (see the runbook).
+Django==5.2.20
+djangorestframework==3.18.3
+psycopg[binary]==3.3.10
+pgvector==0.5.1
+PyJWT==2.15.1
+anthropic==2.21.0  # ai/llm.py reads its credit and spend-limit error classes
+gunicorn==27.0.1
+fastembed==0.9.1  # M4/03: local embedding model (ONNX, CPU)

@@ -1,6 +1,6 @@
 // M5/03: the PDF report's whip section, built from the same server analysis as the whip panel.
 import { describe, expect, it } from 'vitest';
-import { councilConfig } from '@/data/council';
+import { testCouncilConfig } from '@/test/council-fixtures';
 import type { ServerSessionAnalysis } from '@/features/simulation/simulation-api';
 import {
   ORDINARY,
@@ -14,7 +14,7 @@ import { buildSessionReport } from './session-report';
 
 function report(overrides: Partial<ServerSessionAnalysis> = {}) {
   const analysis = toSessionAnalysis(sessionRun(serverAnalysis(overrides)), members, [ORDINARY]);
-  return buildSessionReport(analysis, INPUT, { ...councilConfig, seatCount: 3 }, new Date(0));
+  return buildSessionReport(analysis, INPUT, testCouncilConfig(3), new Date(0));
 }
 
 describe('buildSessionReport whip section', () => {

@@ -1,8 +1,6 @@
-import { STANCES } from '@/data/stances';
+import { YOUR_CALL_STANCES } from '@/data/stances';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import type { Member } from '@/types/member';
-
-const STANCE_LABELS = STANCES.map((s) => s.label).reverse();
 
 const OPTION_CLASS =
   'cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none';
@@ -20,7 +18,7 @@ export function YourCallControl({ member }: { member: Member }) {
         memory. Never saved, never sent anywhere.
       </p>
       <div className="flex flex-wrap gap-2">
-        {STANCE_LABELS.map((label) => (
+        {YOUR_CALL_STANCES.map((label) => (
           <button
             key={label}
             type="button"

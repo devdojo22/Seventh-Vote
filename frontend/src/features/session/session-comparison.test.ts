@@ -26,7 +26,7 @@ function serverComparison(overrides: Partial<ServerComparison> = {}): ServerComp
       { memberId: fay.uuid, predicted: 'recused', actual: 'recused', result: 'not_voting' },
     ],
     summary: { called: 1, matched: 1, missed: 0, noCall: 1, attendanceChanged: 0, accuracy: 1 },
-    predicted: { yes: 1, no: 0, undecided: 1, outcome: 'fails' },
+    predicted: { yes: 1, no: 0, abstain: 0, undecided: 1, outcome: 'fails' },
     actual: {
       yes: 1,
       no: 1,
@@ -104,7 +104,7 @@ describe('comparison words', () => {
     const wrong = toSessionComparison(
       serverComparison({
         outcomeMatched: false,
-        predicted: { yes: 2, no: 0, undecided: 0, outcome: 'passes' },
+        predicted: { yes: 2, no: 0, abstain: 0, undecided: 0, outcome: 'passes' },
       }),
       analysis,
     );

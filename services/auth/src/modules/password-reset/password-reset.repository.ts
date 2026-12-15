@@ -1,4 +1,6 @@
 import { OtpPurpose, type PasswordResetToken, type Prisma, type PrismaClient } from '@prisma/client';
+import { insertAuditEntry } from '../audit/audit.repository.js';
+import type { AuditEntry } from '../audit/audit.types.js';
 
 export interface NewPasswordResetToken {
   userId: string;
@@ -35,16 +37,21 @@ export type PasswordChangeResult =
 
 class PasswordChangeConflict extends Error {}
 
+/**
+ * Each change that succeeds stores its `audit` entry in the same transaction: both are saved, or neither is.
+ * A refused change (throttled, used or expired link, no session, conflict) stores nothing here.
+ */
 export interface PasswordResetRepository {
   createWithinLimits(
     token: NewPasswordResetToken,
     since: Date,
     allow: (recent: RecentResetTokens) => boolean,
+    audit: AuditEntry,
   ): Promise<boolean>;
   findByHash(tokenHash: string): Promise<PasswordResetToken | null>;
 
-  completeReset(reset: CompletedReset): Promise<boolean>;
-  changePassword(change: ChangedPassword): Promise<PasswordChangeResult>;
+  completeReset(reset: CompletedReset, audit: AuditEntry): Promise<boolean>;
+  changePassword(change: ChangedPassword, audit: AuditEntry): Promise<PasswordChangeResult>;
 }
 
 async function revokeAccessAfterPasswordChange(tx: Prisma.TransactionClient, userId: string, now: Date): Promise<void> {
@@ -63,6 +70,7 @@ export class PrismaPasswordResetRepository implements PasswordResetRepository {
     token: NewPasswordResetToken,
     since: Date,
     allow: (recent: RecentResetTokens) => boolean,
+    audit: AuditEntry,
   ): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`password-reset:${token.userId}`}))`;
@@ -73,6 +81,7 @@ export class PrismaPasswordResetRepository implements PasswordResetRepository {
       });
       if (!allow({ count: result._count._all, latestCreatedAt: result._max.createdAt })) return false;
       await tx.passwordResetToken.create({ data: token });
+      await insertAuditEntry(tx, audit);
       return true;
     });
   }
@@ -81,7 +90,7 @@ export class PrismaPasswordResetRepository implements PasswordResetRepository {
     return this.prisma.passwordResetToken.findUnique({ where: { tokenHash } });
   }
 
-  completeReset({ tokenId, userId, passwordHash, now }: CompletedReset): Promise<boolean> {
+  completeReset({ tokenId, userId, passwordHash, now }: CompletedReset, audit: AuditEntry): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.passwordResetToken.updateMany({
         where: { id: tokenId, userId, usedAt: null, expiresAt: { gt: now } },
@@ -94,11 +103,12 @@ export class PrismaPasswordResetRepository implements PasswordResetRepository {
         data: { passwordHash, passwordChangedAt: now, securityVersion: { increment: 1 } },
       });
       await revokeAccessAfterPasswordChange(tx, userId, now);
+      await insertAuditEntry(tx, audit);
       return true;
     });
   }
 
-  async changePassword(change: ChangedPassword): Promise<PasswordChangeResult> {
+  async changePassword(change: ChangedPassword, audit: AuditEntry): Promise<PasswordChangeResult> {
     const { userId, refreshTokenHash, expectedPasswordHash, passwordHash, now } = change;
     try {
       return await this.prisma.$transaction(async (tx): Promise<PasswordChangeResult> => {
@@ -119,6 +129,7 @@ export class PrismaPasswordResetRepository implements PasswordResetRepository {
           where: { id: userId },
           select: { securityVersion: true },
         });
+        await insertAuditEntry(tx, audit);
         return { status: 'changed', persistent: session.persistent, securityVersion };
       });
     } catch (error) {

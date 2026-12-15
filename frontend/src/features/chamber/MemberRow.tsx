@@ -2,14 +2,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { ArrowUpRightIcon } from '@/components/ui/icons';
 import { UnreviewedBadge } from '@/features/dossiers/DossierBadges';
-import {
-  alignment,
-  POSTURE_CLASSES,
-  postureLabel,
-  primaryRole,
-  recordDepth,
-  sinceYear,
-} from '@/lib/members';
+import { POSTURE_CLASSES, postureLabel, primaryRole, sinceYear } from '@/lib/members';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import type { Member, MemberId } from '@/types/member';
 import { YOUR_CALL_BADGE_CLASS } from './YourCallControl';
@@ -20,8 +13,8 @@ interface MemberRowProps {
 }
 
 export function MemberRow({ member, onOpen }: MemberRowProps) {
-  const depth = recordDepth(member);
-  const posture = alignment(member);
+  const depth = member.record_depth;
+  const posture = member.mayor_posture;
   const yourCall = useWorkspaceStore((s) => s.calls[member.id]);
 
   return (

@@ -3,6 +3,7 @@ import { HttpError } from '../../shared/errors/http-error.js';
 import {
   ACCOUNT_CREDENTIAL_FAILURE_LIMIT,
   ACCOUNT_CREDENTIAL_WINDOW_MS,
+  ACCOUNT_LOGIN_FAILURE_LIMIT,
   TOO_MANY_REQUESTS_MESSAGE,
 } from '../../shared/middleware/rate-limit.js';
 import type { ErrorCode, MfaChallengeResponse } from '../../shared/types/api.types.js';
@@ -21,7 +22,7 @@ import type { TokenService } from '../tokens/token.service.js';
 import type { MfaTokenClaims } from '../tokens/token.types.js';
 import type { UserRepository } from '../users/user.repository.js';
 import type { LoginInput } from './authentication.types.js';
-import { loginAttemptKey, type LoginAttemptRepository } from './login-attempt.repository.js';
+import { loginAttemptKeys, type LoginAttemptRepository } from './login-attempt.repository.js';
 import type { PasswordHasher } from './password-hasher.js';
 
 const DELIVERY_FAILED = 'We could not send the verification email. Please try again.';
@@ -57,17 +58,17 @@ export class AuthenticationService {
 
 
   async login({ email, password, remember }: LoginInput, context: RequestContext): Promise<MfaChallengeResponse> {
-    const attemptKey = loginAttemptKey(email);
-    const attempts = await this.deps.loginAttempts.count(attemptKey, this.deps.now(), ACCOUNT_CREDENTIAL_WINDOW_MS);
-    if (attempts > ACCOUNT_CREDENTIAL_FAILURE_LIMIT) {
-      await this.deps.audit.record(context, {
-        action: 'auth.login_throttled',
-        userId: null,
-        meta: { emailFingerprint: this.deps.audit.emailFingerprint(email) },
-      });
-      throw new HttpError(429, TOO_MANY_REQUESTS_MESSAGE);
-    }
+    // Counted before the password is checked, so guesses are throttled even while they keep failing. The tight limit
+    // is per client address: failures from elsewhere can't lock the owner out of their own account.
     const user = await this.deps.users.findByEmail(email);
+    const keys = loginAttemptKeys(email, context.ip, user?.securityVersion ?? null);
+    const now = this.deps.now();
+    const fromClient = await this.deps.loginAttempts.count(keys.fromClient, now, ACCOUNT_CREDENTIAL_WINDOW_MS);
+    // A client already over its own limit is turned away before the account counter: its requests must not also
+    // count toward the cap that turns the owner away everywhere.
+    if (fromClient > ACCOUNT_CREDENTIAL_FAILURE_LIMIT) return this.throttled(email, context);
+    const fromAnywhere = await this.deps.loginAttempts.count(keys.account, now, ACCOUNT_CREDENTIAL_WINDOW_MS);
+    if (fromAnywhere > ACCOUNT_LOGIN_FAILURE_LIMIT) return this.throttled(email, context);
     const passwordMatches = await this.deps.passwords.verify(password, user?.passwordHash);
     if (!user || !passwordMatches) {
       await this.deps.audit.record(context, {
@@ -77,13 +78,25 @@ export class AuthenticationService {
       });
       throw new HttpError(401, 'Invalid email or password');
     }
-    await this.deps.loginAttempts.clear(attemptKey);
-    
+    await this.deps.loginAttempts.clear(keys.fromClient);
+    // Only this sign-in's own count: the owner signing in must not wipe guesses made from other addresses, or the
+    // account cap would restart every time they do. A password reset (proof of the mailbox) clears it.
+    await this.deps.loginAttempts.undo(keys.account);
+
     const challengeId =
       (await this.sendCode(user, OtpPurpose.LOGIN, context, { enforceCooldown: false })) ??
       (await this.deps.otp.findLatestLive(user.id, OtpPurpose.LOGIN));
     if (challengeId === null) throw new HttpError(429, TOO_MANY_CODES);
     return this.challengeResponse(user.id, challengeId, OtpPurpose.LOGIN, remember, user.securityVersion);
+  }
+
+  private async throttled(email: string, context: RequestContext): Promise<never> {
+    await this.deps.audit.record(context, {
+      action: 'auth.login_throttled',
+      userId: null,
+      meta: { emailFingerprint: this.deps.audit.emailFingerprint(email) },
+    });
+    throw new HttpError(429, TOO_MANY_REQUESTS_MESSAGE);
   }
 
   async resendCode(claims: MfaTokenClaims, context: RequestContext): Promise<MfaChallengeResponse> {
@@ -119,19 +132,15 @@ export class AuthenticationService {
       throw new HttpError(status, message, { code });
     }
 
-    if (user.emailVerifiedAt === null) {
-      await this.deps.users.markEmailVerified(user.id, this.deps.now());
-      await this.deps.audit.record(context, {
-        action: 'auth.email_verified',
-        userId: user.id,
-      });
-    }
-    await this.deps.audit.record(context, {
-      action: 'auth.login',
-      userId: user.id,
-      workspaceId: user.memberships[0]?.workspaceId ?? null,
-    });
-    return this.deps.sessions.issue(user.id, user.memberships[0] ?? null, claims.rem, claims.sv);
+    // The session, the first-time email verification and their audit entries are stored together.
+    return this.deps.sessions.signIn(
+      user.id,
+      user.memberships[0] ?? null,
+      claims.rem,
+      claims.sv,
+      user.emailVerifiedAt === null,
+      context,
+    );
   }
 
   private async sendCode(

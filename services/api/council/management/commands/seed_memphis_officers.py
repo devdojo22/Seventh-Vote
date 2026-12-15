@@ -15,21 +15,33 @@ from council.management.commands.import_memphis import Command as ImportMemphis
 from council.models import CouncilOfficer, Member
 from council.serializers import CouncilOfficerSerializer
 
+# The council's own announcement of the 2027 Chair and Vice Chair (its official Instagram account).
 ANNOUNCEMENT_2027 = "https://www.instagram.com/p/DgapG7FMqf7/"
+# Official agenda of Nov 24, 2026: its roster lists the 2026 Chairwoman and Vice Chairman, and items 18-19 are the
+# selection of the 2027 Chair and Vice Chair.
+AGENDA_NOV_24_2026 = "https://memphistn.gov/wp-content/uploads/2026/11/REVISED-AG-11-24-2026.pdf"
+SOURCE_2026 = "Council agenda roster, Nov 24, 2026"
+SOURCE_2027 = "Council announcement; selection on the Nov 24, 2026 agenda (items 18-19)"
 
 # (member slug, office, title, start, end, source label, source url)
 TERMS = [
     ("jana-swearengen-washington", "chair", "Chairwoman", "2026-01-01", "2026-12-31",
-     "Council recap, Jan 13, 2026", ""),
+     SOURCE_2026, AGENDA_NOV_24_2026),
     ("chase-carlisle", "viceChair", "Vice Chairman", "2026-01-01", "2026-12-31",
-     "City of Memphis district page", ""),
+     SOURCE_2026, AGENDA_NOV_24_2026),
     ("jb-smiley-jr", "chairEmeritus", "Chair Emeritus", None, None,
      "Member's office", ""),
     ("michalyn-easter-thomas", "chair", "Chairwoman", "2027-01-01", "2027-12-31",
-     "Council announcement, Dec 1, 2026", ANNOUNCEMENT_2027),
+     SOURCE_2027, ANNOUNCEMENT_2027),
     ("philip-spinosa", "viceChair", "Vice Chairman", "2027-01-01", "2027-12-31",
-     "Council announcement, Dec 1, 2026", ANNOUNCEMENT_2027),
+     SOURCE_2027, ANNOUNCEMENT_2027),
 ]
+# Source labels earlier versions of this command seeded; apply_memphis_corrections replaces only these.
+SUPERSEDED_SOURCE_LABELS = {
+    "Council recap, Jan 13, 2026",
+    "City of Memphis district page",
+    "Council announcement, Dec 1, 2026",
+}
 
 
 class Command(BaseCommand):

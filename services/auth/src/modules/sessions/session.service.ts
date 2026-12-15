@@ -3,10 +3,11 @@ import type { SessionPolicy } from '../../config/environment.js';
 import { HttpError } from '../../shared/errors/http-error.js';
 import type { SessionResponse } from '../../shared/types/api.types.js';
 import { randomToken, sha256 } from '../../shared/utils/hashing.js';
-import type { AuditService, RequestContext } from '../audit/audit.service.js';
+import { AuditWriteError, type AuditService, type RequestContext } from '../audit/audit.service.js';
+import type { AuditEntry } from '../audit/audit.types.js';
 import type { TokenService } from '../tokens/token.service.js';
 import type { MembershipRepository, MembershipScope } from '../workspaces/membership.repository.js';
-import type { RefreshTokenRepository } from './refresh-token.repository.js';
+import type { NewRefreshToken, RefreshTokenRepository } from './refresh-token.repository.js';
 
 export interface IssuedSession {
   body: SessionResponse;
@@ -38,26 +39,75 @@ export class SessionService {
     securityVersion: number,
     sessionId: string = randomUUID(),
   ): Promise<IssuedSession> {
+    const { token, session } = this.prepare(userId, membership, persistent, securityVersion, sessionId);
+    await this.deps.refreshTokens.create(token);
+    return session;
+  }
+
+  /**
+   * Issues the session of a completed sign-in. Its token, the first-time email verification when `verifyEmail`
+   * is set, and their audit entries are stored together: if the entries can't be, there is no session either.
+   */
+  async signIn(
+    userId: string,
+    membership: MembershipScope | null,
+    persistent: boolean,
+    securityVersion: number,
+    verifyEmail: boolean,
+    context: RequestContext,
+  ): Promise<IssuedSession> {
+    const { token, session } = this.prepare(userId, membership, persistent, securityVersion, randomUUID());
+    await this.deps.refreshTokens.createSignIn(token, {
+      login: { action: 'auth.login', userId, workspaceId: token.workspaceId, ip: context.ip },
+      emailVerification: verifyEmail
+        ? { at: this.now(), audit: { action: 'auth.email_verified', userId, ip: context.ip } }
+        : null,
+    });
+    return session;
+  }
+
+  /** The token to store and the session to return, before anything is stored. */
+  private prepare(
+    userId: string,
+    membership: MembershipScope | null,
+    persistent: boolean,
+    securityVersion: number,
+    sessionId: string,
+  ): { token: NewRefreshToken; session: IssuedSession } {
     const refreshToken = randomToken();
     const { persistentTtlMs, browserSessionTtlMs } = this.deps.policy;
     const lifetimeMs = persistent ? persistentTtlMs : browserSessionTtlMs;
     const workspaceId = membership?.workspaceId ?? null;
     const role = membership?.role ?? null;
-    await this.deps.refreshTokens.create({
-      userId,
-      workspaceId,
-      sessionId,
-      tokenHash: sha256(refreshToken),
-      persistent,
-      expiresAt: new Date(this.now().getTime() + lifetimeMs),
-      securityVersion,
-    });
     const accessToken = this.deps.tokens.signAccessToken({ userId, workspaceId, role, securityVersion, sessionId });
     return {
-      body: { accessToken, workspaceId, role },
-      refreshToken,
-      cookieMaxAgeMs: persistent ? persistentTtlMs : null,
+      token: {
+        userId,
+        workspaceId,
+        sessionId,
+        tokenHash: sha256(refreshToken),
+        persistent,
+        expiresAt: new Date(this.now().getTime() + lifetimeMs),
+        securityVersion,
+      },
+      session: {
+        body: { accessToken, workspaceId, role },
+        refreshToken,
+        cookieMaxAgeMs: persistent ? persistentTtlMs : null,
+      },
     };
+  }
+
+  /**
+   * For events whose action must stand even if it can't be recorded: a session that was ended stays ended. The
+   * failure is already logged by AuditService.record ("audit write failed"); any other error still propagates.
+   */
+  private async recordAfterRevocation(context: RequestContext, entry: Omit<AuditEntry, 'ip'>): Promise<void> {
+    try {
+      await this.deps.audit.record(context, entry);
+    } catch (error) {
+      if (!(error instanceof AuditWriteError)) throw error;
+    }
   }
 
 
@@ -86,7 +136,8 @@ export class SessionService {
       case 'invalid':
         throw new HttpError(401, 'Session expired');
       case 'reused':
-        await this.deps.audit.record(context, {
+        // Every session of the user is already ended; that stands even if the entry can't be stored.
+        await this.recordAfterRevocation(context, {
           action: 'auth.refresh_reuse',
           userId: result.userId,
           workspaceId: result.workspaceId,
@@ -111,8 +162,10 @@ export class SessionService {
     if (rawToken === undefined) return;
     const revoked = await this.deps.refreshTokens.revoke(sha256(rawToken), this.now());
     if (revoked) {
-      await this.deps.audit.record(context, {
-        action: 'auth.logout',
+      // Signing out always succeeds once the session is ended, even if the entry can't be stored. A rotated token
+      // ended every session (see RevokedSession) and is recorded as the reuse it is.
+      await this.recordAfterRevocation(context, {
+        action: revoked.status === 'reused' ? 'auth.refresh_reuse' : 'auth.logout',
         userId: revoked.userId,
         workspaceId: revoked.workspaceId,
       });
@@ -133,21 +186,22 @@ export class SessionService {
     if (rawToken === undefined) throw new HttpError(401, 'No session');
     const membership = await this.deps.memberships.findActive(userId, workspaceId);
     if (!membership) throw new HttpError(403, 'Not a member of that workspace, or it is archived');
-    const revoked = await this.deps.refreshTokens.revokeForUser(sha256(rawToken), userId, this.now());
-    if (!revoked) throw new HttpError(401, 'Session expired');
-    const session = await this.issue(
-      userId,
-      membership,
-      revoked.persistent,
-      revoked.securityVersion,
-      revoked.sessionId,
-    );
-    await this.deps.audit.record(context, {
-      action: 'auth.workspace_switched',
-      userId,
-      workspaceId,
-      meta: { fromWorkspaceId, toWorkspaceId: workspaceId },
+    // The old token, the new one and the entry are stored together: on any failure the old session continues.
+    const session = await this.deps.refreshTokens.switchSession(sha256(rawToken), userId, this.now(), (current) => {
+      const next = this.prepare(userId, membership, current.persistent, current.securityVersion, current.sessionId);
+      return {
+        token: next.token,
+        audit: {
+          action: 'auth.workspace_switched',
+          userId,
+          workspaceId,
+          ip: context.ip,
+          meta: { fromWorkspaceId, toWorkspaceId: workspaceId },
+        },
+        result: next.session,
+      };
     });
+    if (!session) throw new HttpError(401, 'Session expired');
     return session;
   }
 }

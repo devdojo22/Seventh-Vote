@@ -2,7 +2,9 @@ from django.contrib import admin
 from django.contrib.staticfiles.views import serve
 from django.urls import include, path, re_path
 
-from core.views import health
+from core.views import api_not_found, health
+
+handler500 = "core.views.server_error"
 
 urlpatterns = [
     path("api/admin/", admin.site.urls),
@@ -10,4 +12,5 @@ urlpatterns = [
     path("api/health", health),
     path("api/", include("council.urls")),
     path("api/", include("simulation.urls")),
+    re_path(r"^api/(?!admin$).*$", api_not_found),
 ]

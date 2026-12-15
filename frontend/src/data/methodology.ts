@@ -1,6 +1,6 @@
 export const METHODOLOGY = {
   intro:
-    'The prototype’s credibility comes from showing its work: a structured record goes in, deterministic rules score the item, and every rehearsal claim points back to the evidence.',
+    'The platform’s credibility comes from showing its work: a reviewed dossier goes in, the server drafts each member’s stance from that member’s own evidence and counts the vote under this workspace’s rules, and every rehearsal claim points back to the evidence.',
   steps: [
     {
       id: 'structure',
@@ -10,7 +10,7 @@ export const METHODOLOGY = {
     {
       id: 'rule',
       title: 'Apply governing rule',
-      body: 'Item type, attendance, recusals, committee referral, and the requested action determine the lens and threshold before scoring.',
+      body: 'On the server, item type, attendance, recusals, and the requested action set the threshold under this workspace’s vote rules, and each drafted stance is counted against it.',
     },
     {
       id: 'trace',

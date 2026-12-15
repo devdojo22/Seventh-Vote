@@ -22,6 +22,7 @@ export type StanceLabelValue = (typeof STANCE_LABELS)[number];
 
 export const RECORD_TYPES = [
   'vote',
+  'procedural_vote',
   'statement',
   'sponsorship',
   'committee_action',

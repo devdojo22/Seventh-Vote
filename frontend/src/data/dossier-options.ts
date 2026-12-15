@@ -69,6 +69,7 @@ export const STANCE_LABEL_CLASSES: Record<StanceLabelValue, string> = {
 
 export const RECORD_TYPE_LABELS: Record<RecordType, string> = {
   vote: 'Vote',
+  procedural_vote: 'Procedural vote',
   statement: 'Statement',
   sponsorship: 'Sponsorship',
   committee_action: 'Committee action',

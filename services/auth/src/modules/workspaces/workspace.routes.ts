@@ -42,5 +42,6 @@ export function createWorkspaceRouter(
   router.delete('/workspaces/:workspaceId/invitations/:invitationId', ...manager, controller.revokeInvitation);
   router.get('/workspaces/:workspaceId/settings', ...member, controller.getSettings);
   router.put('/workspaces/:workspaceId/settings', ...configurer, controller.updateSettings);
+  router.put('/workspaces/:workspaceId/council-profile', ...configurer, controller.updateCouncilProfile);
   return router;
 }

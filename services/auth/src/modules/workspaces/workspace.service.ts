@@ -8,15 +8,18 @@ import type {
   InvitationResponse,
   MemberResponse,
   MembersResponse,
+  CouncilProfile,
   VoteRules,
   WorkspaceResponse,
   WorkspaceSettingsResponse,
 } from '../../shared/types/api.types.js';
-import type { AuditService, RequestContext } from '../audit/audit.service.js';
+import type { RequestContext } from '../audit/audit.service.js';
+import type { AuditActor, AuditMeta } from '../audit/audit.types.js';
 import type { InvitationService } from '../invitations/invitation.service.js';
 import type { UserRepository } from '../users/user.repository.js';
 import { displayName } from '../users/user.service.js';
 import { toAffiliateSeats } from './affiliate-seats.js';
+import { councilProfileAuditMeta, councilProfileOf, toCouncilProfileColumn } from './council-profile.js';
 import type {
   DossierGrants,
   MembershipRepository,
@@ -38,14 +41,23 @@ import type {
   UpdateSeatLimitInput,
   VoteRulesInput,
 } from './workspace.validation.js';
-import type { LifecycleResult, WorkspaceRepository } from './workspace.repository.js';
+import { WorkspaceArchived, type LifecycleResult, type WorkspaceRepository } from './workspace.repository.js';
+
+/** A write that found the workspace archived after the access check passed: the same 409 that check gives. */
+async function inActiveWorkspace<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (error) {
+    if (error instanceof WorkspaceArchived) throw new HttpError(409, WORKSPACE_ARCHIVED);
+    throw error;
+  }
+}
 
 export interface WorkspaceServiceDependencies {
   workspaces: WorkspaceRepository;
   memberships: MembershipRepository;
   users: UserRepository;
   invitations: InvitationService;
-  audit: AuditService;
   now: () => Date;
 }
 
@@ -67,8 +79,24 @@ function toSettingsResponse(workspace: Workspace, canConfigure: boolean): Worksp
     name: workspace.name,
     voteRules: voteRulesOf(workspace),
     voteProcedure: voteProcedureOf(workspace),
+    councilProfile: councilProfileOf(workspace),
     canConfigure,
     updatedAt: workspace.updatedAt.toISOString(),
+  };
+}
+
+function actorOf(actorId: string, context: RequestContext): AuditActor {
+  return { userId: actorId, ip: context.ip };
+}
+
+function voteRulesAuditMeta(rules: VoteRules): AuditMeta {
+  return {
+    bodySize: rules.bodySize,
+    majorityThreshold: rules.majorityThreshold,
+    quorum: rules.quorum,
+    actions: rules.actions.map((a) => a.id).join(', '),
+    recusal: rules.recusal,
+    tieBreak: rules.tieBreak,
   };
 }
 
@@ -87,14 +115,8 @@ export class WorkspaceService {
   constructor(private readonly deps: WorkspaceServiceDependencies) {}
 
   async create(actorId: string, input: CreateWorkspaceInput, context: RequestContext): Promise<WorkspaceResponse> {
-    const workspace = await this.deps.workspaces.create(input);
+    const workspace = await this.deps.workspaces.create(input, actorOf(actorId, context));
     if (!workspace) throw new HttpError(409, 'A workspace with this slug already exists');
-    await this.deps.audit.record(context, {
-      action: 'workspace.created',
-      userId: actorId,
-      workspaceId: workspace.id,
-      meta: { slug: workspace.slug },
-    });
     return toWorkspaceResponse(workspace);
   }
 
@@ -114,7 +136,6 @@ export class WorkspaceService {
     }));
   }
 
-  /** Super-admin: sets the Affiliate seat limit (null: unlimited). Lowering it below usage removes nothing. */
   async updateSeatLimit(
     actorId: string,
     workspaceId: string,
@@ -146,7 +167,13 @@ export class WorkspaceService {
     if (user && membership) {
       let result: TransferResult;
       try {
-        result = await this.deps.memberships.transferPrincipal(user.id, workspaceId, previousPrincipal, this.deps.now());
+        result = await this.deps.memberships.transferPrincipal(
+          user.id,
+          workspaceId,
+          previousPrincipal,
+          this.deps.now(),
+          actorOf(actorId, context),
+        );
       } catch (error) {
         if (isUniqueConstraintViolation(error)) throw new HttpError(409, 'The Principal changed meanwhile. Try again.');
         throw error;
@@ -161,16 +188,6 @@ export class WorkspaceService {
         case 'transferred':
           break;
       }
-      await this.deps.audit.record(context, {
-        action: 'workspace.principal_transferred',
-        userId: actorId,
-        workspaceId,
-        meta: {
-          fromUserId: result.previousPrincipalId,
-          toUserId: user.id,
-          previousPrincipalOutcome: result.previousPrincipalOutcome,
-        },
-      });
       const principal = await this.deps.memberships.findWithUser(user.id, workspaceId);
       if (!principal) throw new HttpError(409, 'The membership changed meanwhile. Try again.');
       return { status: 'transferred', principal: toMemberResponse(principal) };
@@ -192,15 +209,13 @@ export class WorkspaceService {
   }
 
   async archive(actorId: string, workspaceId: string, context: RequestContext): Promise<void> {
-    const result = await this.deps.workspaces.archive(workspaceId, this.deps.now());
+    const result = await this.deps.workspaces.archive(workspaceId, this.deps.now(), actorOf(actorId, context));
     this.assertLifecycleChanged(result, 'This workspace is already archived');
-    await this.deps.audit.record(context, { action: 'workspace.archived', userId: actorId, workspaceId });
   }
 
   async restore(actorId: string, workspaceId: string, context: RequestContext): Promise<void> {
-    const result = await this.deps.workspaces.restore(workspaceId);
+    const result = await this.deps.workspaces.restore(workspaceId, actorOf(actorId, context));
     this.assertLifecycleChanged(result, 'This workspace is not archived');
-    await this.deps.audit.record(context, { action: 'workspace.restored', userId: actorId, workspaceId });
   }
 
   async deletePermanently(
@@ -281,14 +296,10 @@ export class WorkspaceService {
     context: RequestContext,
   ): Promise<MemberResponse> {
     await this.requireAffiliate(userId, workspaceId, 'The Principal always has every permission');
-    const updated = await this.deps.memberships.setAffiliateDossierGrants(userId, workspaceId, grants);
+    const updated = await inActiveWorkspace(
+      this.deps.memberships.setAffiliateDossierGrants(userId, workspaceId, grants, actorOf(actorId, context)),
+    );
     if (!updated) throw new HttpError(404, 'Member not found');
-    await this.deps.audit.record(context, {
-      action: 'membership.updated',
-      userId: actorId,
-      workspaceId,
-      meta: { memberId: userId, ...grants },
-    });
     return toMemberResponse(updated);
   }
 
@@ -298,15 +309,10 @@ export class WorkspaceService {
       workspaceId,
       'The Principal cannot be removed. A platform administrator must transfer the Principal role first.',
     );
-    if (!(await this.deps.memberships.removeAffiliate(userId, workspaceId, this.deps.now()))) {
-      throw new HttpError(404, 'Member not found');
-    }
-    await this.deps.audit.record(context, {
-      action: 'membership.removed',
-      userId: actorId,
-      workspaceId,
-      meta: { memberId: userId },
-    });
+    const removed = await inActiveWorkspace(
+      this.deps.memberships.removeAffiliate(userId, workspaceId, this.deps.now(), actorOf(actorId, context)),
+    );
+    if (!removed) throw new HttpError(404, 'Member not found');
   }
 
   async getSettings(workspaceId: string, canConfigure: boolean): Promise<WorkspaceSettingsResponse> {
@@ -319,33 +325,45 @@ export class WorkspaceService {
     input: VoteRulesInput,
     context: RequestContext,
   ): Promise<WorkspaceSettingsResponse> {
-    let rules: VoteRules | undefined;
-    const workspace = await this.deps.workspaces.updateVoteRules(workspaceId, (current) => {
-      const merged = mergeVoteRules(input, current);
-      const problems = voteRulesProblems(merged);
-      if (problems.length > 0) {
-        throw new HttpError(400, 'Validation failed', {
-          code: 'validation_failed',
-          details: { formErrors: [], fieldErrors: { voteRules: problems } },
-        });
-      }
-      rules = merged;
-      return toVoteRulesUpdate(merged);
-    });
-    if (!workspace || !rules) throw new HttpError(404, 'Workspace not found');
-    await this.deps.audit.record(context, {
-      action: 'workspace.settings_updated',
-      userId: actorId,
-      workspaceId,
-      meta: {
-        bodySize: rules.bodySize,
-        majorityThreshold: rules.majorityThreshold,
-        quorum: rules.quorum,
-        actions: rules.actions.map((a) => a.id).join(', '),
-        recusal: rules.recusal,
-        tieBreak: rules.tieBreak,
-      },
-    });
+    const workspace = await inActiveWorkspace(
+      this.deps.workspaces.updateVoteRules(
+        workspaceId,
+        (current) => {
+          const rules = mergeVoteRules(input, current);
+          const problems = voteRulesProblems(rules);
+          if (problems.length > 0) {
+            throw new HttpError(400, 'Validation failed', {
+              code: 'validation_failed',
+              details: { formErrors: [], fieldErrors: { voteRules: problems } },
+            });
+          }
+          return { update: toVoteRulesUpdate(rules), auditMeta: voteRulesAuditMeta(rules) };
+        },
+        actorOf(actorId, context),
+      ),
+    );
+    if (!workspace) throw new HttpError(404, 'Workspace not found');
+    return toSettingsResponse(workspace, true);
+  }
+
+  /** null clears the profile. */
+  async updateCouncilProfile(
+    actorId: string,
+    workspaceId: string,
+    profile: CouncilProfile | null,
+    context: RequestContext,
+  ): Promise<WorkspaceSettingsResponse> {
+    const workspace = await inActiveWorkspace(
+      this.deps.workspaces.updateCouncilProfile(
+        workspaceId,
+        (current) => ({
+          update: { councilProfile: toCouncilProfileColumn(profile) },
+          auditMeta: councilProfileAuditMeta(councilProfileOf(current), profile),
+        }),
+        actorOf(actorId, context),
+      ),
+    );
+    if (!workspace) throw new HttpError(404, 'Workspace not found');
     return toSettingsResponse(workspace, true);
   }
 

@@ -1,10 +1,15 @@
-import { canRetrySimulation, describeSimulationError } from './simulation-errors';
+import {
+  AI_CREDITS_TITLE,
+  canRetrySimulation,
+  describeSimulationError,
+  isAiCreditsExhausted,
+} from './simulation-errors';
 
-/** A failed simulation request, as the Session and Prep pages show it. */
 export interface SimulationErrorStatus {
   state: 'error';
   message: string;
   retryable: boolean;
+  title?: string;
 }
 
 export function simulationErrorStatus(error: unknown): SimulationErrorStatus {
@@ -12,6 +17,7 @@ export function simulationErrorStatus(error: unknown): SimulationErrorStatus {
     state: 'error',
     message: describeSimulationError(error),
     retryable: canRetrySimulation(error),
+    ...(isAiCreditsExhausted(error) && { title: AI_CREDITS_TITLE }),
   };
 }
 

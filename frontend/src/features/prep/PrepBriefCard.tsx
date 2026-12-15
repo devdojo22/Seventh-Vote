@@ -9,7 +9,7 @@ import { NOT_A_QUOTE, NOTHING_IN_EVIDENCE } from '@/features/simulation/simulati
 import { initials } from '@/lib/members';
 import type { StanceLabel } from '@/types/simulation';
 import { PlaceInVote } from './PlaceInVote';
-import { MAX_DATA_GAPS, type PrepBrief } from './prep-brief';
+import { abstainNote, MAX_DATA_GAPS, type PrepBrief } from './prep-brief';
 
 const AI_BASIS = 'Simulated by AI from the cited dossier evidence.';
 
@@ -20,6 +20,7 @@ const HEADER_STANCE_CLASSES: Record<StanceLabel, string> = {
   'Strong Oppose': 'bg-brick-bg text-brick',
   'Lean Oppose': 'bg-brick-bg text-brick',
   Undecided: 'bg-white/90 text-navy/75',
+  Abstain: 'bg-white/90 text-navy/75 border border-dashed border-navy/40',
   'Lean Support': 'bg-pine-bg text-pine',
   'Strong Support': 'bg-pine-bg text-pine',
 };
@@ -133,6 +134,11 @@ export function PrepBriefCard({ brief }: { brief: PrepBrief }) {
 
       <BriefCard title="Why this stance" basis={AI_BASIS}>
         <p className="text-[13px] leading-relaxed text-ink/85">{answer.reasoning}</p>
+        {abstainNote(answer.stance) && (
+          <p className="mt-2.5 rounded-lg border border-dashed border-navy/30 bg-paper px-3 py-2 text-xs leading-relaxed text-muted">
+            {abstainNote(answer.stance)}
+          </p>
+        )}
       </BriefCard>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

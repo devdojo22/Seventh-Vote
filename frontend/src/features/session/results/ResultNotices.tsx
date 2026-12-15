@@ -4,6 +4,7 @@ import {
   AlertIcon,
   HelpCircleIcon,
   LockIcon,
+  MinusIcon,
   PencilIcon,
   SlidersIcon,
   type IconProps,
@@ -16,6 +17,7 @@ const DOSSIERS_PATH = '/dossiers';
 const NOTICE_ICONS: Record<ResultNoticeKind, ComponentType<IconProps>> = {
   drafts: PencilIcon,
   evidence: HelpCircleIcon,
+  abstentions: MinusIcon,
   oneShot: LockIcon,
   threshold: SlidersIcon,
 };

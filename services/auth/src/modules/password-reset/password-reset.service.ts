@@ -3,7 +3,7 @@ import { describeDeliveryError, type EmailSender } from '../../infrastructure/em
 import { HttpError } from '../../shared/errors/http-error.js';
 import { randomToken, sha256 } from '../../shared/utils/hashing.js';
 import type { AuditService, RequestContext } from '../audit/audit.service.js';
-import { loginAttemptKey, type LoginAttemptRepository } from '../authentication/login-attempt.repository.js';
+import { loginAttemptKeys, type LoginAttemptRepository } from '../authentication/login-attempt.repository.js';
 import type { PasswordHasher } from '../authentication/password-hasher.js';
 import type { IssuedSession, SessionService } from '../sessions/session.service.js';
 import type { AccessTokenClaims } from '../tokens/token.types.js';
@@ -59,6 +59,7 @@ export class PasswordResetService {
           recent.latestCreatedAt !== null && now.getTime() - recent.latestCreatedAt.getTime() < RESEND_COOLDOWN_MS;
         return !coolingDown && recent.count < MAX_EMAILS_PER_WINDOW;
       },
+      { action: 'auth.password_reset_requested', userId: user.id, ip: context.ip },
     );
     if (!created) {
       await this.deps.audit.record(context, {
@@ -68,10 +69,6 @@ export class PasswordResetService {
       });
       return;
     }
-    await this.deps.audit.record(context, {
-      action: 'auth.password_reset_requested',
-      userId: user.id,
-    });
 
     try {
       await this.deps.email.send(
@@ -107,12 +104,10 @@ export class PasswordResetService {
     }
 
     const passwordHash = await this.deps.passwords.hash(newPassword);
-    const completed = await this.deps.resets.completeReset({
-      tokenId: record.id,
-      userId: record.userId,
-      passwordHash,
-      now,
-    });
+    const completed = await this.deps.resets.completeReset(
+      { tokenId: record.id, userId: record.userId, passwordHash, now },
+      { action: 'auth.password_reset', userId: record.userId, ip: context.ip },
+    );
     if (!completed) {
       await this.deps.audit.record(context, {
         action: 'auth.password_reset_failed',
@@ -120,14 +115,12 @@ export class PasswordResetService {
       });
       throw new HttpError(400, INVALID_RESET_LINK);
     }
-    await this.deps.audit.record(context, {
-      action: 'auth.password_reset',
-      userId: record.userId,
-    });
 
     const user = await this.deps.users.findById(record.userId);
     if (!user) return;
-    await this.deps.loginAttempts.clear(loginAttemptKey(user.email));
+    // The owner proved control of the mailbox: lift the account's sign-in throttle. Every address's own counter was
+    // already left behind: the reset moved the security version they are keyed on (loginAttemptKeys).
+    await this.deps.loginAttempts.clear(loginAttemptKeys(user.email, context.ip, user.securityVersion).account);
     void this.notifyPasswordChanged(user.id, user.email, now, context);
   }
 
@@ -155,18 +148,20 @@ export class PasswordResetService {
     }
 
     const now = this.deps.now();
-    const result = await this.deps.resets.changePassword({
-      userId: user.id,
-      refreshTokenHash: sha256(refreshToken),
-      expectedPasswordHash: user.passwordHash,
-      passwordHash: await this.deps.passwords.hash(newPassword),
-      now,
-    });
+    const result = await this.deps.resets.changePassword(
+      {
+        userId: user.id,
+        refreshTokenHash: sha256(refreshToken),
+        expectedPasswordHash: user.passwordHash,
+        passwordHash: await this.deps.passwords.hash(newPassword),
+        now,
+      },
+      { action: 'auth.password_changed', userId: user.id, workspaceId: claims.wid, ip: context.ip },
+    );
     if (result.status === 'no-session') throw new HttpError(401, SESSION_REQUIRED);
     if (result.status === 'conflict') {
       throw new HttpError(409, 'Your password was changed by another request. Sign in again.');
     }
-    await this.deps.audit.record(context, { action: 'auth.password_changed', userId: user.id, workspaceId: claims.wid });
 
     const session = await this.deps.sessions.issueInWorkspace(
       user.id,

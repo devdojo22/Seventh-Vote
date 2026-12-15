@@ -11,7 +11,8 @@ export function useSignOut() {
     try {
       await signOut();
     } catch {
-      // The local session is already cleared; leave for the login page regardless.
+      // This device is signed out either way. If the server wasn't reached, the sign-out stays marked as pending
+      // and is finished before any tab or later visit could sign back in with the cookie.
     }
     void navigate('/login', { replace: true });
   };

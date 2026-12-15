@@ -15,10 +15,11 @@ import {
   IMPACT_OPTIONS,
   PRIORITY_OPTIONS,
 } from '@/data/form-options';
-import { ruleOrOrdinary, thresholdFor, thresholdPreviewLine } from '@/lib/simulation/thresholds';
+import { thresholdPreviewLine } from '@/lib/simulation/thresholds';
 import { useCouncilStore } from '@/stores/council-store';
 import type { SessionInput } from '@/types/simulation';
 import { sessionSchema } from './session-schema';
+import { useThresholdPreview } from './use-threshold-preview';
 
 function FormSection({
   step,
@@ -60,7 +61,6 @@ export function SessionForm({ defaultValues, onRun, busy = false }: SessionFormP
   const members = useCouncilStore((s) => s.members);
   const rules = useCouncilStore((s) => s.rules);
   const config = useCouncilStore((s) => s.config);
-  const procedure = useCouncilStore((s) => s.procedure);
 
   const {
     register,
@@ -75,12 +75,20 @@ export function SessionForm({ defaultValues, onRun, busy = false }: SessionFormP
 
   const statuses = Object.values(attendance);
   const count = (status: string) => statuses.filter((s) => s === status).length;
-  const preview = thresholdPreviewLine(
-    thresholdFor(ruleOrOrdinary(rules, actionType), count('present'), config.seatCount, {
-      recused: count('recused'),
-      procedure,
-    }),
-  );
+  const { threshold, stale } = useThresholdPreview({
+    actionRule: actionType,
+    present: count('present'),
+    recused: count('recused'),
+  });
+  // An answer for an earlier action type or attendance stays up (no flicker) but is marked as updating.
+  const preview =
+    threshold === undefined || (threshold === null && stale)
+      ? 'Working out the threshold…'
+      : threshold === null
+        ? 'Threshold preview unavailable right now.'
+        : stale
+          ? `${thresholdPreviewLine(threshold)} (updating…)`
+          : thresholdPreviewLine(threshold);
   const attendanceMessage = errors.attendance?.root?.message ?? errors.attendance?.message;
   const attendanceError = typeof attendanceMessage === 'string' ? attendanceMessage : undefined;
 
@@ -161,7 +169,9 @@ export function SessionForm({ defaultValues, onRun, busy = false }: SessionFormP
                 />
                 <p className="flex items-center gap-2 rounded-lg bg-steel-bg px-3 py-2 text-xs leading-snug font-medium text-steel">
                   <MethodIcon className="size-3.5 shrink-0" />
-                  <span>{preview}</span>
+                  <span className={stale ? 'opacity-60' : undefined} aria-busy={stale}>
+                    {preview}
+                  </span>
                 </p>
               </Field>
 

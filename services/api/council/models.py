@@ -121,6 +121,8 @@ class KeyRecord(models.Model):
 
     class RecordType(models.TextChoices):
         VOTE = "vote", "Vote"
+        # A vote on scheduling or procedure (e.g. a motion to hold an item), not a position on its merits.
+        PROCEDURAL_VOTE = "procedural_vote", "Procedural vote"
         STATEMENT = "statement", "Statement"
         SPONSORSHIP = "sponsorship", "Sponsorship"
         COMMITTEE_ACTION = "committee_action", "Committee action"

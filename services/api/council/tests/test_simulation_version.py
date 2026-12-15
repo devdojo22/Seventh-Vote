@@ -111,6 +111,16 @@ class CouncilEndpointTests(APITestCase):
         self.assertEqual(entry["version"]["status"], APPROVED)
         self.assertEqual(entry["version"]["keyRecords"][0]["title"], "Jerri Green record")
 
+    def test_sends_record_depth_and_mayor_posture(self):
+        dossier = make_dossier("Jerri Green")  # one record, one quote without a link: score 1
+        dossier.current_version.mayor_alignment = {"relationship": "Skeptical of the mayor"}
+        dossier.current_version.save()
+
+        (entry,) = self.get().data
+
+        self.assertEqual(entry["recordDepth"], {"label": "Thin", "percent": 5})
+        self.assertEqual(entry["mayorPosture"], "critic")
+
     def test_unreviewed_members_stay_in_the_council(self):
         approve(make_dossier("Approved Member"))
         make_dossier("Draft Member")

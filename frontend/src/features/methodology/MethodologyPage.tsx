@@ -14,7 +14,6 @@ const PANEL_TITLE_CLASS = 'font-display text-xl font-bold text-navy';
 export function MethodologyPage() {
   const members = useCouncilStore((s) => s.members);
   const rules = useCouncilStore((s) => s.rules);
-  const snapshot = useCouncilStore((s) => s.snapshot);
   const { seatCount, rulesOfProcedure, research } = useCouncilStore((s) => s.config);
 
   const cloud = buildSourceCloud(members, rulesOfProcedure);
@@ -31,9 +30,7 @@ export function MethodologyPage() {
   const others = rules.filter((r) => r.id !== 'ordinary' && r.basis !== 'consent');
 
   const thresholdLimits = [
-    snapshot && !ordinary.verified
-      ? `The ordinary ${ordinaryNeeded}-vote default is an unverified working inference because ordinary passage is Charter-governed, not stated in the Rules.`
-      : `Ordinary items need ${ordinaryNeeded} of ${seatCount}${ordinary.verified ? ', from this workspace’s vote rules' : ', a working inference until this workspace’s vote rules are set'}.`,
+    `Ordinary items need ${ordinaryNeeded} of ${seatCount}${ordinary.verified ? ', from this workspace’s vote rules' : ', a working inference until this workspace’s vote rules are set'}.`,
     ...(others.length > 0 ? [`Rules-aware thresholds: ${others.map(describe).join('; ')}.`] : []),
   ];
 
