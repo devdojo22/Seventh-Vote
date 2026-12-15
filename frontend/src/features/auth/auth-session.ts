@@ -16,9 +16,20 @@ import {
   type ChangePasswordRequest,
   type SessionResponse,
 } from './auth-api';
+import { isSignOutPending, setSignOutPending } from './sign-out-marker';
+
+/** The user signed out on this device; the refresh cookie must not bring the session back. */
+class SignedOutError extends Error {
+  override readonly name = 'SignedOutError';
+}
+
+/** Signing out cleared this device, but the server could not be told; its session may still be live. */
+export class SignOutIncompleteError extends Error {
+  override readonly name = 'SignOutIncompleteError';
+}
 
 export function isSessionRejected(error: unknown): boolean {
-  return error instanceof ApiError && error.status === 401;
+  return error instanceof SignedOutError || (error instanceof ApiError && error.status === 401);
 }
 
 class StaleSessionError extends Error {
@@ -48,6 +59,7 @@ function expireSession(): void {
 export function startSession(session: SessionResponse): void {
   const previousUser = useAuthSessionStore.getState().user !== null || dataOwnerId !== null;
   clearUserData({ keepInvitation: !previousUser });
+  setSignOutPending(false);
   useAuthSessionStore.getState().setSession(session);
 }
 
@@ -67,6 +79,11 @@ function refreshAccessToken(): Promise<string> {
   const promise = (async () => {
     // Its outcome belongs to the older epoch; only its completion matters here.
     if (previous) await previous.catch(() => undefined);
+    if (isSignOutPending()) {
+      // Signed out here earlier without the server confirming it: finish that instead of signing back in.
+      await endServerSession();
+      throw new SignedOutError('Signed out on this device');
+    }
     const session = await withRefreshCookie(() => refreshSession());
     if (currentEpoch() !== epoch) throw new StaleSessionError('Session changed during refresh');
     useAuthSessionStore.getState().rotateSession(session);
@@ -152,9 +169,25 @@ export async function changeOwnPassword(request: ChangePasswordRequest): Promise
   return true;
 }
 
+/** Asks the server to end the session behind the refresh cookie; true once it has. */
+async function endServerSession(): Promise<boolean> {
+  try {
+    await withRefreshCookie(() => logoutSession());
+    setSignOutPending(false);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function signOut(): Promise<void> {
+  // Marked before anything else, so a failed request, a closed tab or a lost connection can't leave a cookie that
+  // signs the next visitor back in: until the server confirms, every tab finishes the sign-out instead.
+  setSignOutPending(true);
   useAuthSessionStore.getState().clear();
   useVerificationChallengeStore.getState().clearChallenge();
   clearUserData({ keepInvitation: false });
-  await withRefreshCookie(() => logoutSession());
+  if (!(await endServerSession()) && !(await endServerSession())) {
+    throw new SignOutIncompleteError('The server did not confirm the sign-out');
+  }
 }

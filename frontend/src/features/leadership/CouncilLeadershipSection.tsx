@@ -8,6 +8,7 @@ import { Loader } from '@/components/ui/Loader';
 import { LeadershipBanner } from '@/features/chamber/ChamberHeader';
 import { describeDossierError } from '@/features/dossiers/dossier-errors';
 import { SMALL_BUTTON_CLASS } from '@/features/dossiers/link-classes';
+import { isHttpUrl } from '@/lib/url';
 import { useAppStore } from '@/stores/app-store';
 import { useCouncilStore } from '@/stores/council-store';
 import {
@@ -216,7 +217,7 @@ export function CouncilLeadershipSection({ canConfigure }: { canConfigure: boole
                           {formatTerm(term)}
                         </td>
                         <td className="px-4 py-3.5">
-                          {term.sourceUrl ? (
+                          {isHttpUrl(term.sourceUrl) ? (
                             <a
                               href={term.sourceUrl}
                               target="_blank"
