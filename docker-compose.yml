@@ -31,6 +31,13 @@ services:
     volumes:
       - ./services/auth:/app
       - /app/node_modules
+    # Same check as the production image (services/auth/Dockerfile): /auth/health is 503 without the database.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:$${AUTH_PORT:-4000}/auth/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   api:
     build: ./services/api
@@ -43,6 +50,7 @@ services:
         condition: service_healthy
     volumes:
       - ./services/api:/app
+    # Health check: the image's (services/api/Dockerfile), GET /api/health, 503 without the database.
 
   frontend:
     build: ./frontend
@@ -59,10 +67,16 @@ services:
       - "8080:80"
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./gateway/security-headers.conf:/etc/nginx/security-headers.conf:ro
+      - ./gateway/csp-policy.conf:/etc/nginx/csp-policy.conf:ro
     depends_on:
-      - auth
-      - api
-      - frontend
+      # Wait for auth and the API to answer (their migrations run first), so the first requests don't get a 502.
+      auth:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_started
 
 volumes:
   pgdata:

@@ -1,0 +1,48 @@
+# Production, on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+# Built images only: no source folders mounted, no dev servers. The gateway serves the built website
+# (gateway/Dockerfile) and is the only service reachable from outside.
+# Database migrations: auth applies its own on start (prisma migrate deploy). The API does not; run
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml exec api python manage.py migrate
+# yourself on deployment day, after a database backup. Until then /api/health is 503, so the api stays unhealthy
+# and `up` does not start the gateway (the site stays offline rather than half-migrated): back up, migrate, then
+# run `up -d` again.
+
+services:
+  db:
+    ports: !reset []
+
+  auth:
+    image: seventh-vote-auth-prod  # not the dev image's name (seventh-vote-auth): a prod build would replace it
+    build:
+      context: ./services/auth
+      target: production
+    volumes: !reset []
+    environment:
+      # CloudPanel's nginx, then the gateway: the client's IP is 2 proxies back (rate limits, audit log).
+      TRUST_PROXY_HOPS: "2"
+
+  api:
+    command: !reset null  # the image's gunicorn command (services/api/Dockerfile)
+    volumes: !reset []
+    ports: !reset []
+
+  frontend:
+    profiles: [dev]  # not started in production: the gateway serves the built website
+
+  gateway:
+    # Its own name: with build, compose tags the result with `image`, and the dev gateway's nginx:1.27-alpine must
+    # stay the plain nginx image.
+    image: seventh-vote-gateway
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    volumes: !reset []
+    # Only the server itself: the host's web server (CloudPanel) terminates HTTPS and forwards to 127.0.0.1:8080.
+    ports: !override
+      - "127.0.0.1:8080:80"
+    depends_on: !override
+      auth:
+        condition: service_healthy
+      api:
+        condition: service_healthy
