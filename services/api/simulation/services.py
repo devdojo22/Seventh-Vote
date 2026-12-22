@@ -17,6 +17,7 @@ from ai.retrieval import find_evidence
 from council.models import Dossier, DossierVersion
 from council.officers import current_offices
 from council.simulation_version import simulation_version
+from crawler.dossiers import voting_habits
 from simulation.models import SimulationRun
 from simulation.snapshot import member_snapshot
 from simulation.sponsors import find_sponsors
@@ -52,6 +53,7 @@ class Pitch:
     basis: str
     sponsor: bool
     offices: tuple
+    habit: str = ""  # crawler.dossiers.voting_habits
 
 
 class VersionGone(Exception):
@@ -109,7 +111,8 @@ def _agenda_text(agenda):
 
 def member_failure(pitch, code, error):
     """One SimulationRun.failures entry: who has no answer, why (a code and a message safe to show), and what a
-    retry needs to ask them exactly as the run would have (the same dossier version, sponsor flag and offices)."""
+    retry needs to ask them exactly as the run would have (the same dossier version, sponsor flag, offices and
+    voting habit)."""
     return {
         "memberId": pitch.member_id,
         "memberName": pitch.version.name,
@@ -119,6 +122,7 @@ def member_failure(pitch, code, error):
         "basis": pitch.basis,
         "sponsor": pitch.sponsor,
         "councilOffices": list(pitch.offices),
+        "votingHabit": pitch.habit,
         "code": code,
         "error": error,
     }
@@ -134,6 +138,7 @@ def _answer(pitch, evidence, result):
         **result,
         **member_snapshot(pitch.version, pitch.basis, evidence),
         "councilOffices": list(pitch.offices),
+        "votingHabit": pitch.habit,
     }
 
 
@@ -165,7 +170,7 @@ def ask_members(pitches, agenda, *, deadline, run_id):
             return NotAsked()
         try:
             return ask_member(pitch.version, agenda, evidence, deadline=deadline, sponsor=pitch.sponsor,
-                              offices=pitch.offices)
+                              offices=pitch.offices, habit=pitch.habit)
         except Exception as error:  # recorded below, per member
             if out_of_credits(error):
                 credits_gone.set()
@@ -257,6 +262,7 @@ def run_simulation(*, workspace_id, user_id, agenda, dossiers, vote_rules=None, 
         answers, failures = [], []
         if dossiers:
             offices = current_offices(workspace_id, [d.member_id for d in dossiers])
+            habits = voting_habits(workspace_id)
             pitches = []
             for dossier in dossiers:
                 chosen = simulation_version(dossier)
@@ -264,7 +270,7 @@ def run_simulation(*, workspace_id, user_id, agenda, dossiers, vote_rules=None, 
                 pitches.append(Pitch(
                     member_id=member_id, member_slug=dossier.member.slug, version=chosen.version,
                     basis=str(chosen.basis), sponsor=member_id in sponsor_ids,
-                    offices=tuple(offices.get(member_id, ())),
+                    offices=tuple(offices.get(member_id, ())), habit=habits.get(dossier.member.slug, ""),
                 ))
             answers, failures = ask_members(pitches, agenda, deadline=deadline, run_id=run.id)
         finish_run(run, answers, failures)
@@ -376,7 +382,7 @@ def retry_failed_members(run):
             pitches.append(Pitch(
                 member_id=failure["memberId"], member_slug=failure["memberSlug"], version=version,
                 basis=failure["basis"], sponsor=failure["sponsor"],
-                offices=tuple(failure.get("councilOffices", ())),
+                offices=tuple(failure.get("councilOffices", ())), habit=failure.get("votingHabit", ""),
             ))
         answers, failures = ask_members(pitches, run.agenda, deadline=deadline, run_id=run.id) if pitches else ([], [])
         finish_run(run, [*kept_answers, *answers], [*unavailable, *failures])

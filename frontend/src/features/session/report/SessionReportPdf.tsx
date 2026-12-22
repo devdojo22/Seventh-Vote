@@ -624,7 +624,6 @@ function RankedRow({
   );
 }
 
-
 function groupNames(names: readonly string[]): ReactNode {
   return names.map((label) => {
     const match = /^(.*) \((absent|recused)\)$/.exec(label);
@@ -646,8 +645,11 @@ function groupNames(names: readonly string[]): ReactNode {
 
 function WhipSection({ whip }: { whip: ReportWhip }) {
   const dot = (stance: StanceLabel | null) => (stance ? STANCE_COLORS[stance].bar : NOT_VOTING_BAR);
+  // A fragment, not one unbreakable block: with a long list the section is taller than a page, and the renderer then
+  // squeezes the whole page to fit, so boxes overlap. The parts that must stay whole say so themselves, and the heading
+  // keeps itself with the card through minPresenceAhead, which needs the page break before it that a wrapper would hide.
   return (
-    <View wrap={false}>
+    <>
       <SectionHeading title="Whip count" note="Server count against the workspace threshold" />
       <View style={styles.card}>
         <View wrap={false}>
@@ -765,14 +767,27 @@ function WhipSection({ whip }: { whip: ReportWhip }) {
         )}
         <Txt style={styles.footnote}>{whip.footnote}</Txt>
       </View>
-    </View>
+    </>
   );
 }
 
 function PivotalSection({ pivotal }: { pivotal: NonNullable<SessionReport['pivotal']> }) {
   const count = pivotal.members.length;
+  const row = (m: ReportPivotalMember, i: number) => (
+    <RankedRow
+      key={m.name}
+      index={i}
+      member={m}
+      score={m.priority}
+      scoreSuffix=" / 100"
+      scoreLabel="Priority"
+      leverLabel={pivotal.action}
+      first={i === 0}
+    />
+  );
+  // Rows break across pages one whole row at a time; the column header stays with the first (see WhipSection).
   return (
-    <View wrap={false}>
+    <>
       <SectionHeading title="Who is pivotal?" note="One-member threshold test" />
       <View style={styles.card}>
         <View wrap={false}>
@@ -794,60 +809,54 @@ function PivotalSection({ pivotal }: { pivotal: NonNullable<SessionReport['pivot
             />
           ) : (
             <View style={styles.box}>
-              <View
-                wrap={false}
-                style={{
-                  flexDirection: 'row',
-                  gap: 12,
-                  backgroundColor: COLORS.paper,
-                  borderBottomWidth: 0.75,
-                  borderBottomColor: COLORS.line,
-                  paddingVertical: 6,
-                  paddingHorizontal: 11,
-                  borderTopLeftRadius: 7,
-                  borderTopRightRadius: 7,
-                }}
-              >
-                <Txt
-                  style={[
-                    styles.subheading,
-                    { width: '37%', color: COLORS.navy, marginBottom: 0, paddingLeft: 15 },
-                  ]}
+              <View wrap={false}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    gap: 12,
+                    backgroundColor: COLORS.paper,
+                    borderBottomWidth: 0.75,
+                    borderBottomColor: COLORS.line,
+                    paddingVertical: 6,
+                    paddingHorizontal: 11,
+                    borderTopLeftRadius: 7,
+                    borderTopRightRadius: 7,
+                  }}
                 >
-                  Member
-                </Txt>
-                <Text style={{ width: '27%', fontSize: SIZE.eyebrow, color: COLORS.navy }}>
-                  <Text style={{ fontWeight: 700, letterSpacing: 0.8 }}>PRIORITY </Text>
-                  <Text style={{ color: COLORS.muted }}>(movability × pivotality)</Text>
-                </Text>
-                <Txt style={[styles.subheading, { flex: 1, color: COLORS.navy, marginBottom: 0 }]}>
-                  {pivotal.action}
-                </Txt>
+                  <Txt
+                    style={[
+                      styles.subheading,
+                      { width: '37%', color: COLORS.navy, marginBottom: 0, paddingLeft: 15 },
+                    ]}
+                  >
+                    Member
+                  </Txt>
+                  <Text style={{ width: '27%', fontSize: SIZE.eyebrow, color: COLORS.navy }}>
+                    <Text style={{ fontWeight: 700, letterSpacing: 0.8 }}>PRIORITY </Text>
+                    <Text style={{ color: COLORS.muted }}>(movability × pivotality)</Text>
+                  </Text>
+                  <Txt
+                    style={[styles.subheading, { flex: 1, color: COLORS.navy, marginBottom: 0 }]}
+                  >
+                    {pivotal.action}
+                  </Txt>
+                </View>
+                {pivotal.members.slice(0, 1).map(row)}
               </View>
-              {pivotal.members.map((m, i) => (
-                <RankedRow
-                  key={m.name}
-                  index={i}
-                  member={m}
-                  score={m.priority}
-                  scoreSuffix=" / 100"
-                  scoreLabel="Priority"
-                  leverLabel={pivotal.action}
-                  first={i === 0}
-                />
-              ))}
+              {pivotal.members.slice(1).map((m, i) => row(m, i + 1))}
             </View>
           )}
         </View>
         <Txt style={styles.footnote}>{pivotal.footnote}</Txt>
       </View>
-    </View>
+    </>
   );
 }
 
 function ObjectorsSection({ report }: { report: SessionReport }) {
+  // Rows break across pages one whole row at a time (see WhipSection).
   return (
-    <View wrap={false}>
+    <>
       <SectionHeading title="Who might object?" note="Consent lens" />
       <View style={styles.card}>
         {report.outcome.detail && (
@@ -889,7 +898,7 @@ function ObjectorsSection({ report }: { report: SessionReport }) {
           </View>
         )}
       </View>
-    </View>
+    </>
   );
 }
 
@@ -1012,17 +1021,15 @@ function MemberCard({ member }: { member: ReportMember }) {
 }
 
 function MemberReads({ report }: { report: SessionReport }) {
-  const [first, ...rest] = report.members;
+  // The heading keeps itself with the first card through its own minPresenceAhead. Grouping the two in one unbreakable
+  // block clipped the first member's read whenever heading and card together were taller than the room left.
   return (
     <View>
-      <View wrap={false}>
-        <SectionHeading
-          title="Member-by-member read"
-          note={report.consent ? 'Objector lens' : 'Reasoning and sources for each member'}
-        />
-        {first && <MemberCard member={first} />}
-      </View>
-      {rest.map((member) => (
+      <SectionHeading
+        title="Member-by-member read"
+        note={report.consent ? 'Objector lens' : 'Reasoning and sources for each member'}
+      />
+      {report.members.map((member) => (
         <MemberCard key={member.name} member={member} />
       ))}
     </View>

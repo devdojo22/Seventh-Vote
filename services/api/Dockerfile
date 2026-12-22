@@ -1,6 +1,10 @@
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
+# The crawler reads minutes PDFs: pdftotext/pdftoppm (poppler-utils) for the text and page images, and
+# tesseract for scanned pages.
+RUN apt-get update && apt-get install -y --no-install-recommends poppler-utils tesseract-ocr \
+    && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 # The base image's pip can be older than its security fixes (pip-audit, M6).
 RUN pip install --no-cache-dir --upgrade "pip>=26.3" && pip install --no-cache-dir -r requirements.txt

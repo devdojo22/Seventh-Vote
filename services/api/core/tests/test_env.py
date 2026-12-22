@@ -66,7 +66,7 @@ class EnvHelperTests(SimpleTestCase):
 class SettingsTests(SimpleTestCase):
     def test_defaults_are_the_values_the_app_was_built_with(self):
         settings = load_settings()
-        self.assertEqual(settings["LLM_MODEL"], "claude-opus-5-5")
+        self.assertEqual(settings["LLM_MODEL"], "claude-sonnet-5-5")
         self.assertEqual(settings["LLM_EFFORT"], "medium")
         self.assertEqual(settings["LLM_MAX_TOKENS"], 16000)
         self.assertEqual(settings["EMBEDDING_MODEL"], "BAAI/bge-small-en-v1.5")
@@ -77,7 +77,7 @@ class SettingsTests(SimpleTestCase):
 
     def test_environment_controls_the_settings(self):
         settings = load_settings(
-            LLM_MODEL="claude-sonnet-5-5",
+            LLM_MODEL="claude-opus-5-5",
             LLM_EFFORT="high",
             LLM_MAX_TOKENS="8000",
             EMBEDDING_MODEL="BAAI/bge-small-en",
@@ -88,7 +88,7 @@ class SettingsTests(SimpleTestCase):
         self.assertEqual(
             [settings[k] for k in ("LLM_MODEL", "LLM_EFFORT", "LLM_MAX_TOKENS", "EMBEDDING_MODEL",
                                    "EMBEDDING_CACHE_DIR", "SIMULATION_EVIDENCE_COUNT", "SIMULATION_MAX_WORKERS")],
-            ["claude-sonnet-5-5", "high", 8000, "BAAI/bge-small-en", "/cache", 10, 4],
+            ["claude-opus-5-5", "high", 8000, "BAAI/bge-small-en", "/cache", 10, 4],
         )
 
     def test_invalid_configuration_stops_startup(self):
@@ -103,6 +103,19 @@ class SettingsTests(SimpleTestCase):
         ):
             with self.subTest(env=env), self.assertRaises(ImproperlyConfigured):
                 load_settings(**env)
+
+    def test_logs_reach_the_console_with_debug_off(self):
+        settings = load_settings()
+        self.assertFalse(settings["DEBUG"])
+        self.assertEqual(settings["LOGGING"]["root"], {"handlers": ["console"], "level": "INFO"})
+        # Django's default "django" handlers print only with DEBUG on; server errors log under django.request.
+        self.assertEqual(settings["LOGGING"]["loggers"]["django"]["handlers"], ["console"])
+        self.assertEqual(load_settings(LOG_LEVEL="WARNING")["LOGGING"]["root"]["level"], "WARNING")
+        # Request URLs are never logged: SerpAPI's carry the API key.
+        loggers = load_settings(LOG_LEVEL="DEBUG")["LOGGING"]["loggers"]
+        self.assertEqual((loggers["httpx"], loggers["httpx2"]), ({"level": "WARNING"}, {"level": "WARNING"}))
+        with self.assertRaises(ImproperlyConfigured):
+            load_settings(LOG_LEVEL="loud")
 
     def test_the_healthcheck_host_is_always_allowed(self):
         # services/api/Dockerfile's HEALTHCHECK sends Host "api"; a deployment listing only its domain must still

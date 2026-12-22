@@ -12,5 +12,6 @@ urlpatterns = [
     path("api/health", health),
     path("api/", include("council.urls")),
     path("api/", include("simulation.urls")),
+    path("api/", include("crawler.urls")),
     re_path(r"^api/(?!admin$).*$", api_not_found),
 ]

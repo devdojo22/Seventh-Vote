@@ -50,6 +50,7 @@ services:
         condition: service_healthy
     volumes:
       - ./services/api:/app
+      - source_files:/data/sources  # the crawler's downloaded agendas and minutes (crawler app)
     # Health check: the image's (services/api/Dockerfile), GET /api/health, 503 without the database.
 
   frontend:
@@ -80,3 +81,4 @@ services:
 
 volumes:
   pgdata:
+  source_files:

@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "council",
     "simulation",
     "ai",  # M4/03
+    "crawler",  # downloads council agendas and minutes from the city's site
 ]
 
 MIDDLEWARE = [
@@ -82,6 +83,25 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "core.exceptions.exception_handler",
 }
 
+# Logs go to the container's output (docker compose logs api), one line each with time, level and source. Django's
+# own setup prints only with DEBUG on and otherwise emails server errors to ADMINS (none are set), so without this
+# a production server error and its traceback were logged nowhere.
+LOG_LEVEL = env_choice("LOG_LEVEL", "INFO", ("DEBUG", "INFO", "WARNING", "ERROR"))
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": LOG_LEVEL},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False},
+        # httpx logs each request's full URL at INFO, and the crawler's SerpAPI requests carry the API key in theirs.
+        # httpx2 (the Claude client's copy) would log a line for every member asked.
+        "httpx": {"level": "WARNING"},
+        "httpx2": {"level": "WARNING"},
+    },
+}
+
 JWT_SECRET = os.environ["JWT_SECRET"]
 JWT_ISSUER = os.environ.get("JWT_ISSUER", "seventh-vote-auth")
 JWT_AUDIENCE = os.environ.get("JWT_AUDIENCE", "seventh-vote")
@@ -89,7 +109,7 @@ AUTH_SERVICE_URL = os.environ.get("AUTH_SERVICE_URL", "http://auth:4000").rstrip
 
 # AI simulation. Deployment configuration only; defaults are the values the app was built with. ---
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY") or None
-LLM_MODEL = env_str("LLM_MODEL", "claude-opus-5-5")
+LLM_MODEL = env_str("LLM_MODEL", "claude-sonnet-5-5")
 LLM_EFFORT = env_choice("LLM_EFFORT", "medium", LLM_EFFORT_LEVELS)
 # Output budget for one member's answer, shared by thinking and the JSON answer; the answer is cut off
 # (and the run fails) if it runs out, so it must leave room for thinking at the configured LLM_EFFORT.
@@ -116,3 +136,12 @@ SIMULATION_MAX_WORKERS = env_int("SIMULATION_MAX_WORKERS", 13, minimum=1, maximu
 # Wall-clock budget for one simulation, Claude retries included. Kept below gunicorn's --timeout (300 in
 # services/api/Dockerfile): a run that outlives the worker would be killed before it is saved as failed.
 SIMULATION_TIMEOUT_SECONDS = env_int("SIMULATION_TIMEOUT_SECONDS", 270, minimum=30, maximum=280)
+
+# Council records crawler (crawler app). ---
+# Where downloaded agendas and minutes are kept, one file per content (a docker volume, see docker-compose.yml).
+SOURCE_FILES_DIR = env_str("SOURCE_FILES_DIR", "/data/sources")
+# Sent with every request to the city's site. Generic on purpose: it names no person or project.
+CRAWLER_USER_AGENT = env_str("CRAWLER_USER_AGENT", "Mozilla/5.0 (compatible; council-records-crawler/1.0)")
+# SerpAPI, once a week: Google News for each member (crawler/news.py) and council meeting videos with their
+# transcripts (crawler/videos.py). Unset = no searches.
+SERPAPI_API_KEY = os.environ.get("SERPAPI_API_KEY") or None

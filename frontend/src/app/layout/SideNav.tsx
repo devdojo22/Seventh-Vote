@@ -5,6 +5,7 @@ import { CONTROL_CLASS } from '@/components/ui/Field';
 import {
   ChamberIcon,
   ChevronDownIcon,
+  HistoryIcon,
   MethodIcon,
   PrepIcon,
   SessionIcon,
@@ -49,6 +50,15 @@ function useManagementNavItems(): NavItem[] {
       label: 'Dossiers',
       short: 'Dossiers',
       Icon: SourceDocIcon,
+      matchNested: true,
+    });
+  }
+  if (user.activeWorkspaceId !== null && user.permissions?.viewResults) {
+    items.push({
+      to: '/history',
+      label: 'History',
+      short: 'History',
+      Icon: HistoryIcon,
       matchNested: true,
     });
   }

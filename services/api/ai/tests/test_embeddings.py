@@ -12,7 +12,7 @@ from rest_framework.test import APITestCase
 from ai.embeddings import DossierEmbedder
 from ai.models import DossierEmbedding
 from ai.retrieval import find_evidence
-from ai.tests.helpers import OTHER_WORKSPACE_ID, caller, make_dossier
+from ai.tests.helpers import DATA_CENTER_MEMBER, OTHER_WORKSPACE_ID, caller, make_dossier
 from council.models import Member
 
 
@@ -30,6 +30,16 @@ class EmbeddingTests(APITestCase):
         ordinance = next(p for p in pieces if "moratorium ordinance" in p["text"])
         self.assertEqual(ordinance["source_url"], "https://example.com/ordinance")
 
+    def test_record_title_ending_in_a_period_gets_no_second_one(self):
+        version = make_dossier({**DATA_CENTER_MEMBER, "key_records": [
+            {"record_type": "vote", "title": "Budget amendment, approved.", "outcome": "yes"},
+            {"record_type": "vote", "title": "Ord. 5953, third reading", "outcome": "yes"},
+        ]}).current_version
+        texts = [p["text"] for p in DossierEmbedder().make_pieces(version) if p["kind"] == "key_record"]
+        self.assertTrue(any("Vote: Budget amendment, approved. Outcome: Yes." in t for t in texts), texts)
+        self.assertTrue(any("Vote: Ord. 5953, third reading. Outcome: Yes." in t for t in texts), texts)
+        self.assertFalse(any(".." in t for t in texts), texts)
+
     def test_embed_version_twice_has_no_duplicates(self):
         version = make_dossier().current_version
         first = DossierEmbedder().embed_version(version)
@@ -46,6 +56,18 @@ class EmbeddingTests(APITestCase):
         self.assertIn("data center", pieces[0].text.lower())
         scores = [p.score for p in pieces]
         self.assertEqual(scores, sorted(scores, reverse=True))
+
+    def test_crawler_votes_take_at_most_half_the_places(self):
+        votes = [{"record_type": "vote", "title": f"Data center permit {n}", "outcome": "yes", "date_text": "2026",
+                  "description": f"Roll call: 9 yes, 3 no. Data center permit pause {n}."} for n in range(5)]
+        version = make_dossier({**DATA_CENTER_MEMBER,
+                                "key_records": DATA_CENTER_MEMBER["key_records"] + votes}).current_version
+
+        found = [p.text for p in find_evidence(version, "data center permits", k=4)]
+        self.assertEqual(sum("Roll call: " in text for text in found), 2, found)
+        # With more places than the team's pieces, the votes fill the rest.
+        found = [p.text for p in find_evidence(version, "data center permits", k=20)]
+        self.assertEqual(sum("Roll call: " in text for text in found), 5, found)
 
     def test_search_only_reads_that_version(self):
         mine = make_dossier().current_version

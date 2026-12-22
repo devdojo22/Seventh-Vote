@@ -68,6 +68,8 @@ ENDPOINTS = [
     ("simulation-detail", {"run_id": ANY_UUID}, "get", ("viewResults",)),
     ("simulation-retry", {"run_id": ANY_UUID}, "post", ("runRehearsals",)),
     ("simulation-comparison", {"run_id": ANY_UUID}, "post", ("viewResults",)),
+    ("agenda-items", {}, "get", ("runRehearsals",)),  # crawler
+    ("vote-numbers", {"slug": "chase-carlisle"}, "get", ("viewDossiers",)),
 ]
 
 

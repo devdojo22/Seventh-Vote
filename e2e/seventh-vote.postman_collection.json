@@ -1,0 +1,156 @@
+{
+  "info": {
+    "name": "Seventh Vote end-to-end",
+    "description": "A running Seventh Vote, through the gateway as the browser uses it: health, the emailed sign-in code (MFA), the API a rehearsal uses, one session run, the saved run and sign-out. Run it with e2e/run.sh, which signs in and asks for the code.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "API health",
+      "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/api/health" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the API is up', () => pm.response.to.have.status(200));"
+      ] } }]
+    },
+    {
+      "name": "Auth health",
+      "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/auth/health" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the auth service is up', () => pm.response.to.have.status(200));"
+      ] } }]
+    },
+    {
+      "name": "No sign-in, no data",
+      "request": { "auth": { "type": "noauth" }, "method": "GET", "url": "{{baseUrl}}/api/council" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the API refuses a request with no sign-in', () => pm.response.to.have.status(401));"
+      ] } }]
+    },
+    {
+      "name": "Sign-in code (MFA)",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{mfaToken}}", "type": "string" }] },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"code\": \"{{code}}\"}" },
+        "url": "{{baseUrl}}/auth/mfa/verify"
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the emailed code signs in', () => pm.response.to.have.status(200));",
+        "const session = pm.response.json();",
+        "pm.test('the session has an access token and a workspace', () => {",
+        "  pm.expect(session.accessToken).to.be.a('string').and.not.empty;",
+        "  pm.expect(session.workspaceId).to.be.a('string').and.not.empty;",
+        "});",
+        "pm.environment.set('accessToken', session.accessToken);"
+      ] } }]
+    },
+    {
+      "name": "Who am I",
+      "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the signed-in account is known', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().email).to.be.a('string').and.not.empty;",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Council",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/council" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the council lists its members', () => pm.response.to.have.status(200));",
+        "const council = pm.response.json();",
+        "pm.test('every member has a dossier version to read', () => {",
+        "  pm.expect(council).to.be.an('array').and.not.empty;",
+        "  council.forEach((seat) => pm.expect(seat.version, seat.member.name).to.be.an('object'));",
+        "});",
+        "pm.environment.set('memberSlug', pm.environment.get('member') || council[0].member.slug);",
+        "pm.environment.set('present', council.length);"
+      ] } }]
+    },
+    {
+      "name": "Dossier",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/dossiers/{{memberSlug}}" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the member\\'s dossier opens', () => pm.response.to.have.status(200));"
+      ] } }]
+    },
+    {
+      "name": "Vote threshold",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/simulations/threshold?present={{present}}" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the server works out the votes needed', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().needed).to.be.above(0);",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Agenda items",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/agenda-items" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the crawler\\'s agenda items load', () => pm.response.to.have.status(200));"
+      ] } }]
+    },
+    {
+      "name": "Vote numbers",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/vote-numbers/{{memberSlug}}" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the member\\'s vote numbers load', () => pm.response.to.have.status(200));"
+      ] } }]
+    },
+    {
+      "name": "Session run (one member, one Claude call)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"agenda\": {\n    \"title\": \"End-to-end check: resolution to accept a $50,000 senior center grant\",\n    \"description\": \"Resolution to accept and appropriate a $50,000 grant for programs at a city senior center. A routine grant acceptance, run by the end-to-end check.\",\n    \"ask\": \"Approval\"\n  },\n  \"members\": [\"{{memberSlug}}\"],\n  \"attendance\": {}\n}" },
+        "url": "{{baseUrl}}/api/simulations"
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the session is saved', () => pm.response.to.have.status(201));",
+        "const run = pm.response.json();",
+        "pm.test('the member answered with a stance', () => {",
+        "  pm.expect(run.status).to.equal('done');",
+        "  pm.expect(run.answers).to.have.lengthOf(1);",
+        "  pm.expect(['Strong Support', 'Lean Support', 'Undecided', 'Lean Oppose', 'Strong Oppose', 'Abstain'])",
+        "    .to.include(run.answers[0].stance);",
+        "});",
+        "pm.test('the server counted the vote', () => pm.expect(run.analysis).to.be.an('object'));",
+        "pm.environment.set('runId', run.id);"
+      ] } }]
+    },
+    {
+      "name": "Saved run",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/simulations/{{runId}}" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the saved session opens again', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().id).to.equal(pm.environment.get('runId'));",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "History",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/simulations?limit=5" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('the session is in the history', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().results.map((run) => run.id)).to.include(pm.environment.get('runId'));",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Sign out",
+      "request": { "auth": { "type": "noauth" }, "method": "POST", "url": "{{baseUrl}}/auth/logout" },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('signing out works', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+      ] } }]
+    }
+  ]
+}
