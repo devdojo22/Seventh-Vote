@@ -45,7 +45,7 @@ def add_votes(calls: list[RollCall], report=print) -> bool:
     calls = [call for call in calls if worth_adding(call)]
     dossiers = Dossier.objects.filter(member__slug__in=SURNAMES, member__archived_at__isnull=True) \
         .select_related("member", "current_version")
-    return all([add_to_dossier(dossier, calls, report) for dossier in dossiers])
+    return all([add_to_dossier(dossier, calls, report) for dossier in dossiers])  # a list: every dossier is tried
 
 
 def add_to_dossier(dossier: Dossier, calls: list[RollCall], report) -> bool:
@@ -106,7 +106,8 @@ def describe(call: RollCall) -> str:
     tally = {cast: sorted(SURNAMES[slug] for slug, (voted, _) in call.casts.items() if voted == cast) for cast in VOTED}
     counts = [f"{len(tally['yes'])} yes"]
     counts += [f"{len(tally[cast])} {cast} ({', '.join(tally[cast])})" for cast in ("no", "abstain") if tally[cast]]
-    item = f"{item_of(call)}. " if item_of(call) else ""
+    item = item_of(call)
+    item = f"{item}. " if item else ""
     return f"{item}Result: {call.motion.result or 'not recorded'}. {ROLL_CALL}{', '.join(counts)}."
 
 
@@ -139,7 +140,7 @@ def already_in(call: RollCall, records: list[dict], slug: str) -> bool:
         elif record["record_type"] == record_type_of(call):
             text = f"{record['title']} {record['description']}"
             # "Ordinance 5,953" names Ord. 5953.
-            if ordinance and re.search(rf"\b{ordinance}\b", text.replace(",", "")) or items & items_named(text):
+            if (ordinance and re.search(rf"\b{ordinance}\b", text.replace(",", ""))) or items & items_named(text):
                 return True
             if record["outcome"] == call.casts[slug][0] and same_vote(text, title, description):
                 return True
@@ -205,9 +206,11 @@ def voting_habits(workspace_id, before: date | None = None) -> dict[str, str]:
             no = mine.count("no")
             alike = " and ".join(f"{SURNAMES[row['member']]} ({row['share']:.0%})"
                                  for row in agreement(divided, slug)[:2] if row["share"] >= 0.5)
-            habits[slug] = (f"On {len(mine)} roll calls since {START:%B %Y} where the council divided (some yes, some "
-                            f"no), voted no on {no} ({no / len(mine):.0%})"
-                            + (f"; voted the same way most often as {alike}" if alike else "") + ".")
+            habit = (f"On {len(mine)} roll calls since {START:%B %Y} where the council divided (some yes, some no), "
+                     f"voted no on {no} ({no / len(mine):.0%})")
+            if alike:
+                habit += f"; voted the same way most often as {alike}"
+            habits[slug] = habit + "."
     return habits
 
 
@@ -229,7 +232,7 @@ def same_vote(entered: str, title: str, description: str) -> bool:
     if named and item_details(title)[0] not in named:
         return False
     shared = stems(entered) & stems(title)
-    return len(shared) >= 3 or bool(shared) and tally_of(description) in tallies_in(entered)
+    return len(shared) >= 3 or (bool(shared) and tally_of(description) in tallies_in(entered))
 
 
 def stems(text: str) -> set[str]:

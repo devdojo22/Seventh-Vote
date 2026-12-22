@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Daily database backup. Run it on the server from the project folder, by cron:
-#   30 3 * * * cd $HOME/seventh-vote && bash scripts/backup.sh >> $HOME/backups/backup.log 2>&1
+#   30 3 * * * cd $HOME/Seventh-Vote && bash scripts/backup.sh >> $HOME/backups/backup.log 2>&1
 # It saves a compressed dump, keeps KEEP_DAYS days of them on the server, copies each one off the server when
 # BACKUP_REMOTE is set (an rclone remote, e.g. "b2:seventh-vote-backups", set up once with `rclone config`), and
 # calls BACKUP_PING_URL when everything worked: the ping service (e.g. healthchecks.io) emails us when a day's

@@ -189,7 +189,7 @@ def read_meeting_page(html: str) -> tuple[list[tuple], list[str]]:
                     labels.setdefault(urljoin(HUB_URL, href.strip()), []).append(_clean(text))
                 for url, parts in labels.items():
                     # Minutes are always labelled "Minutes", so an edit to their link text isn't a new document.
-                    label = _clean(" ".join(parts)) if kind != "minutes" else ""
+                    label = _clean(" ".join(parts)) if kind != Document.Kind.MINUTES else ""
                     links.append((meeting_date, kind, label or column, url))
 
     if not meeting_tables:
@@ -204,8 +204,9 @@ def _one_per_document(links: list[tuple]) -> list[tuple]:
         if (meeting_date, kind, url) in seen:
             continue
         seen.add((meeting_date, kind, url))
-        counts[(meeting_date, kind, label)] = counts.get((meeting_date, kind, label), 0) + 1
-        number = counts[(meeting_date, kind, label)]
+        key = (meeting_date, kind, label)
+        counts[key] = counts.get(key, 0) + 1
+        number = counts[key]
         result.append((meeting_date, kind, label if number == 1 else f"{label} ({number})", url))
     return result
 

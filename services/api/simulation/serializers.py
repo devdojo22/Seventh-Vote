@@ -1,4 +1,4 @@
-"""M4/05: the agenda item sent to POST /api/simulations."""
+"""The agenda item sent to POST /api/simulations."""
 
 from rest_framework import serializers
 
@@ -35,15 +35,13 @@ class AgendaSerializer(serializers.Serializer):
         max_length=20000, error_messages={"blank": "Add a description of the agenda item."}
     )
     category = serializers.CharField(required=False, allow_blank=True, max_length=200)
-    # The category's id (e.g. "budget_taxes"), matched against the topic of the member's issue positions.
-    # `category` above is only its display label.
+    # e.g. "budget_taxes": matched against the member's issue position topics (`category` is the label).
     categoryId = serializers.RegexField(
         r"^[a-z0-9_]{1,100}$", required=False,
         error_messages={"invalid": "Category id must be lowercase letters, digits and underscores."},
     )
     ask = serializers.CharField(required=False, allow_blank=True, max_length=100)
-    # Council members sponsoring the item, by name or slug. Sponsor phrases in the title or description
-    # ("Sponsors: Green and Cooper-Sutton") are found too (simulation.sponsors).
+    # Sponsors by name or slug; sponsor phrases in the text are found too (simulation.sponsors).
     sponsors = serializers.ListField(
         required=False, child=serializers.CharField(max_length=200), max_length=20
     )
@@ -51,7 +49,7 @@ class AgendaSerializer(serializers.Serializer):
 
 
 class ThresholdQuerySerializer(serializers.Serializer):
-    """M6: the query of GET /api/simulations/threshold, the attendance the Session form has so far."""
+    """The query of GET /api/simulations/threshold."""
 
     present = serializers.IntegerField(min_value=0)
     recused = serializers.IntegerField(min_value=0, default=0)

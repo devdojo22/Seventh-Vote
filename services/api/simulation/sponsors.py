@@ -1,15 +1,10 @@
-"""Which council members sponsor an agenda item.
-
-Sponsors come from the agenda's optional `sponsors` list (names or slugs) and from sponsor phrases in the title
-or description ("Sponsors: Green and Cooper-Sutton", "SPONSORED BY COUNCILMEMBERS GREEN, SPINOSA, AND WHITE"),
-the way Memphis agendas and minutes write them. A sponsor is told so in the member's question, and the
-simulation rules make a sponsor Strong Support."""
+"""Which council members sponsor an agenda item: from the agenda's `sponsors` list (names or slugs) and from
+sponsor phrases in the title or description ("Sponsors: Green and Cooper-Sutton", "SPONSORED BY ...")."""
 
 import re
 
 SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "dr", "mr", "ms", "mrs"}
-# A sponsor label ("Sponsor:", "Sponsors:", "Co-sponsors:") or "sponsored by". The bare verb ("the city will
-# sponsor the Green Street festival") is not a sponsor phrase, so the names after it aren't taken as sponsors.
+# "Sponsor(s):", "Co-sponsors:" or "sponsored by"; not the bare verb ("will sponsor the Green Street festival").
 SPONSOR_PHRASE = re.compile(r"\b(?:co-?)?sponsors?\s*:|\b(?:co-?)?sponsored\s+by\b", re.IGNORECASE)
 # A sentence ends at ". " except after an initial ("J.") or a title or suffix ("Dr.", "Jr.").
 SENTENCE_END = re.compile(
@@ -28,8 +23,8 @@ def _surname(name):
 
 
 def _name_pattern(name):
-    """The member's surname, with any of their other name words (and titles) directly before it, so that
-    "J. Ford Canale" is one match for Canale and not also a match for a member named Ford."""
+    """The member's surname, with their other name words (and titles) before it, so "J. Ford Canale" matches
+    Canale only, not also a member named Ford."""
     surname = _surname(name)
     if not surname:
         return None
@@ -51,8 +46,7 @@ def sponsor_spans(text):
 
 
 def match_members(text, members):
-    """The members (from `members`, [(key, name)]) named in `text`, as a set of keys. Where two members' matches
-    overlap ("Ford" inside "J. Ford Canale"), the longer match wins."""
+    """The keys of the members ([(key, name)]) named in `text`. Where matches overlap, the longer one wins."""
     found = []
     for key, name in members:
         pattern = _name_pattern(name)
@@ -69,10 +63,7 @@ def match_members(text, members):
 
 
 def find_sponsors(agenda, members):
-    """The keys of the members who sponsor `agenda`.
-
-    agenda:  the validated agenda ({"title", "description", "sponsors"?})
-    members: [(key, name, slug)] for every active council member, so overlapping names are told apart"""
+    """The keys of the members who sponsor `agenda`. `members`: [(key, name, slug)] for the whole council."""
     named = [(key, name) for key, name, _ in members]
     keys = set()
     for entry in agenda.get("sponsors") or []:

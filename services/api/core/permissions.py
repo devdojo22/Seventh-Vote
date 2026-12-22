@@ -2,19 +2,14 @@ from rest_framework.permissions import BasePermission
 
 
 def has_workspace_permission(user, permission: str) -> bool:
-    """One named permission in the caller's active workspace, as computed by the auth service. The single place
-    the permissions dict is read, for both view permission classes and service-level rules (council.review)."""
+    """One named permission in the caller's active workspace (from the auth service). The only place it is read."""
     permissions = getattr(user, "permissions", None)
     return permissions is not None and permissions.get(permission) is True
 
 
 class IsWorkspaceMember(BasePermission):
-    """Default for API endpoints: a verified caller acting in an active workspace they still belong to.
-
-    Principal and Affiliate (and a super-admin in their active workspace) all pass; what each may do there
-    comes from the auth service's permission matrix (see HasWorkspacePermission). Data must be scoped to
-    request.user.workspace_id, never to a workspace named by the client.
-    """
+    """Default for API endpoints: a verified caller in an active workspace they still belong to.
+    Data must be scoped to request.user.workspace_id, never to a workspace the client names."""
 
     def has_permission(self, request, view):
         user = request.user
@@ -26,8 +21,7 @@ class IsWorkspaceMember(BasePermission):
 
 
 class HasWorkspacePermission(IsWorkspaceMember):
-    """Named permissions in the active workspace, as computed by the auth service, e.g.
-    permission_classes = [HasWorkspacePermission.of("editDossiers")]. With any_of(...), one of them is enough."""
+    """A named permission, e.g. HasWorkspacePermission.of("editDossiers"). With any_of(...), one is enough."""
 
     permissions: tuple[str, ...] = ()
 

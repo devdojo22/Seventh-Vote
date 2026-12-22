@@ -441,12 +441,12 @@ def read_motions(pages: list[str]) -> list[Motion]:
             continue
 
         consent = CONSENT_START.search(text)
-        started = _item_start(lines, index)
         if consent:
             consent_items = item_numbers(consent.group(1))
             context = [text]
             index += 1
             continue
+        started = _item_start(lines, index)
         if started:
             number, first_line, index = started
             title, index = _read_title(lines, index, first_line)

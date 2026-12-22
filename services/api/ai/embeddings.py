@@ -18,11 +18,10 @@ PROCEDURAL_NOTE = (
 
 
 def check_model_dimensions(model_name):
-    """Stops early if the model's vector size doesn't match the database column (checked before any download)."""
+    """Stops early (before any download) if the model's vector size doesn't match the database column."""
     model_sizes = {m["model"]: m["dim"] for m in TextEmbedding.list_supported_models()}
-    model_size = model_sizes.get(model_name)  # None if fastembed doesn't know the model
+    model_size = model_sizes.get(model_name)  # None for an unknown model
     column_size = DossierEmbedding._meta.get_field("embedding").dimensions
-
     if model_size != column_size:
         raise ImproperlyConfigured(
             f"EMBEDDING_MODEL {model_name!r} can't be used: it makes vectors of size {model_size or 'unknown'}, "
@@ -50,8 +49,7 @@ class DossierEmbedder:
         return next(iter(self.model.query_embed(text))).tolist()
 
     def make_pieces(self, version):
-        """Cuts a dossier version into small pieces: one per vote, quote, position, plus the profile texts.
-        Each piece starts with the member's name, so its embedding knows whose it is."""
+        """One piece per vote, quote and position, plus the profile texts. Each starts with the member's name."""
         who = f"{version.name} ({version.district})"
         pieces = []
 
@@ -68,10 +66,10 @@ class DossierEmbedder:
         for record in version.key_records.all():
             # A title that already ends a sentence ("... approved.") gets no second period.
             title = record.title if record.title.endswith(".") else f"{record.title}."
+            note = PROCEDURAL_NOTE if record.record_type == KeyRecord.RecordType.PROCEDURAL_VOTE else ""
             add("key_record", record.lineage_id,
                 f"{record.get_record_type_display()}: {title} Outcome: {record.get_outcome_display()}. "
-                f"{PROCEDURAL_NOTE if record.record_type == KeyRecord.RecordType.PROCEDURAL_VOTE else ''}"
-                f"{record.description} {record.date_text}",
+                f"{note}{record.description} {record.date_text}",
                 record.source_name, record.source_url)
 
         for quote in version.quotes.all():
@@ -80,7 +78,8 @@ class DossierEmbedder:
 
         for position in version.issue_positions:
             topic = position.get("topic", "")
-            add("issue_position", topic, f"Position on {topic}: {position.get('stance', '')} {position.get('evidence', '')}",
+            add("issue_position", topic,
+                f"Position on {topic}: {position.get('stance', '')} {position.get('evidence', '')}",
                 position.get("sourceName", ""), position.get("sourceUrl", ""))
 
         add("profile", "", f"Profile: {version.profile}")
@@ -91,8 +90,7 @@ class DossierEmbedder:
 
     @transaction.atomic
     def embed_version(self, version):
-        """Makes the pieces of one version, embeds them and saves them. Old rows of this version are
-        deleted first, so running it again is safe. Returns how many pieces were saved."""
+        """Embeds and saves one version's pieces, replacing its old rows. Returns how many were saved."""
         pieces = self.make_pieces(version)
         vectors = self.embed_texts([piece["text"] for piece in pieces])
 
@@ -111,16 +109,15 @@ class DossierEmbedder:
 
     def embed_all_members(self):
         """Embeds, for every member, the version the simulator reads (latest approved, else current)."""
-        for dossier in Dossier.objects.select_related("member").filter(member__archived_at__isnull=True): 
+        for dossier in Dossier.objects.select_related("member").filter(member__archived_at__isnull=True):
             version = simulation_version(dossier).version
             count = self.embed_version(version)
             print(f"{version.name} v{version.version_no}: {count} pieces")
 
 
 def embed_after_approve(version):
-    """Called when a dossier version is approved: embeds it once the approval is saved.
-    If embedding fails, the approval still stands; the error is logged, and the version gets embedded
-    the first time it is searched (see ai.retrieval.find_evidence)."""
+    """Embeds an approved version once the approval is saved. On failure the approval stands, the error is
+    logged, and the version is embedded on its first search instead."""
 
     def run():
         try:

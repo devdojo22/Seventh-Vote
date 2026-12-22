@@ -12,7 +12,7 @@ def exception_handler(exc, context):
         exc = exceptions.PermissionDenied()
     response = drf_exception_handler(exc, context)
     if response is None:
-        return None  
+        return None
     if isinstance(exc, exceptions.ValidationError):
         response.data = {"error": "Validation failed", "code": "validation_error", "details": response.data}
     else:

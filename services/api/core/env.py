@@ -1,7 +1,4 @@
-"""Typed reading of deployment configuration from the environment, for core/settings.py.
-
-An unset or blank variable takes its default. A set but invalid value fails at startup with
-ImproperlyConfigured, rather than running with something unexpected."""
+"""Reads settings from the environment. Unset or blank: the default. Invalid: the app won't start."""
 
 import os
 from collections.abc import Collection
@@ -20,30 +17,25 @@ def env_str(name: str, default: str) -> str:
     return _raw(name) or default
 
 
-def env_int(name: str, default: int, *, minimum: int, maximum: int) -> int:
+def _env_number(name, default, minimum, maximum, convert, kind: str):
     raw = _raw(name)
     if raw is None:
         return default
     try:
-        value = int(raw)
+        value = convert(raw)
     except ValueError:
-        raise ImproperlyConfigured(f"{name} must be a whole number, got {raw!r}.") from None
+        raise ImproperlyConfigured(f"{name} must be {kind}, got {raw!r}.") from None
     if not minimum <= value <= maximum:
         raise ImproperlyConfigured(f"{name} must be between {minimum} and {maximum}, got {value}.")
     return value
+
+
+def env_int(name: str, default: int, *, minimum: int, maximum: int) -> int:
+    return _env_number(name, default, minimum, maximum, int, "a whole number")
 
 
 def env_float(name: str, default: float, *, minimum: float, maximum: float) -> float:
-    raw = _raw(name)
-    if raw is None:
-        return default
-    try:
-        value = float(raw)
-    except ValueError:
-        raise ImproperlyConfigured(f"{name} must be a number, got {raw!r}.") from None
-    if not minimum <= value <= maximum:
-        raise ImproperlyConfigured(f"{name} must be between {minimum} and {maximum}, got {value}.")
-    return value
+    return _env_number(name, default, minimum, maximum, float, "a number")
 
 
 def env_choice(name: str, default: str, choices: Collection[str]) -> str:

@@ -1,6 +1,7 @@
 from django.contrib import admin
 from ai.models import DossierEmbedding
 
+
 @admin.register(DossierEmbedding)
 class DossierEmbeddingAdmin(admin.ModelAdmin):
     list_display = ["member", "kind", "text", "source_name", "embedding_preview"]

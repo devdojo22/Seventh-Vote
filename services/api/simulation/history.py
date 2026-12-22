@@ -1,6 +1,5 @@
 """Listing saved simulation runs (GET /api/simulations), newest first, one page at a time.
-
-Always limited to the caller's workspace: `workspace_id` comes from the verified caller, never from the request."""
+Always limited to the caller's own workspace."""
 
 import uuid
 
@@ -42,8 +41,7 @@ def _cursor(run):
 
 
 def _before(value):
-    """The rows after a `next` cursor (created_at|id). Runs saved at the same moment are told apart by id, so a
-    page boundary between them neither skips nor repeats a run."""
+    """The rows after a `next` cursor (created_at|id); the id breaks ties so no run is skipped or repeated."""
     if value is None:
         return None
     moment_text, separator, run_id = value.partition(CURSOR_SEPARATOR)
@@ -58,8 +56,7 @@ def _before(value):
 
 
 def _member_id(workspace_id, value):
-    """The member UUID for a slug or UUID, only if the member is in this workspace (archived members included,
-    so their saved rehearsals stay listable)."""
+    """The member UUID for a slug or UUID in this workspace (archived members included)."""
     if value is None:
         return None
     try:
@@ -95,13 +92,11 @@ def _summary(run):
 
 
 def list_runs(workspace_id, params):
-    """{"results": [...], "next": "<cursor after the last row>" | None} for the query parameters:
-    kind     "prep" | "session"; "prep" also lists one-member runs whose kind was not recorded
-             ("kindRecorded": false), since they read the same as a Prep run
-    member   slug or UUID of a member of this workspace: runs where that member answered
+    """{"results": [...], "next": cursor | None}, finished runs only. Query parameters:
+    kind     "prep" | "session" ("prep" also lists old one-member runs with no kind recorded)
+    member   slug or UUID: runs where that member answered
     limit    1-50, default 20
-    before   the previous page's `next`: only the runs after it
-    Only finished runs (status done) are listed."""
+    before   the previous page's `next`"""
     kind = params.get("kind")
     if kind is not None and kind not in KINDS:
         raise ValidationError({"kind": f"Must be one of {', '.join(KINDS)}."})

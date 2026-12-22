@@ -9,10 +9,10 @@ from council.views import WorkspaceDossierMixin
 class EvidenceSearchView(WorkspaceDossierMixin, generics.GenericAPIView):
     """The member's dossier pieces closest to `q`, best first.
 
-    ?q=...         the agenda text (required, up to 2000 characters)
-    ?version=n     search that version; by default the one the simulator reads (latest approved, else current)
+    ?q=...      the agenda text (required, up to 2000 characters)
+    ?version=n  that version; default: the one the simulator reads (latest approved, else current)
 
-    Needs viewDossiers. A dossier from another workspace is 404 (WorkspaceDossierMixin)."""
+    Needs viewDossiers. Another workspace's dossier is 404."""
 
     def get(self, request, *args, **kwargs):
         agenda_text = request.query_params.get("q", "").strip()

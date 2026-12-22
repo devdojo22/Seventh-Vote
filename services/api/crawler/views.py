@@ -13,6 +13,26 @@ from crawler.models import Document
 from crawler.votes import SURNAMES, item_details
 
 
+def item_json(agenda: Document, item: dict) -> dict:
+    return {
+        "agendaLabel": agenda.title,
+        "number": item["number"],
+        "section": item["section"],
+        "heading": item["heading"],
+        "title": item["title"],
+        "actionRequested": item["action_requested"],
+        "sponsors": item["sponsors"],
+        "committee": item["committee"],
+        "committeeChair": item["committee_chair"],
+        "ordinanceNo": item["ordinance_no"],
+        "reading": item["reading"],
+        "amount": item["amount"],
+        "districts": item["districts"],
+        "sourceUrl": f"{agenda.url}#page={item['page']}",
+        "agenda": as_agenda(item),
+    }
+
+
 class AgendaItemsView(APIView):
     """GET /api/agenda-items[?date=YYYY-MM-DD]: the next meeting's items from that date (default today), each with
     `agenda` ready for the Session form."""
@@ -26,30 +46,10 @@ class AgendaItemsView(APIView):
             raise ValidationError({"date": "Use YYYY-MM-DD."}) from None
         agendas = Document.objects.filter(kind=Document.Kind.AGENDA, date__gte=day).exclude(items=[])
         meeting = agendas.order_by("date").values_list("date", flat=True).first()
-        return Response({
-            "meetingDate": meeting,
-            "items": [
-                {
-                    "agendaLabel": agenda.title,
-                    "number": item["number"],
-                    "section": item["section"],
-                    "heading": item["heading"],
-                    "title": item["title"],
-                    "actionRequested": item["action_requested"],
-                    "sponsors": item["sponsors"],
-                    "committee": item["committee"],
-                    "committeeChair": item["committee_chair"],
-                    "ordinanceNo": item["ordinance_no"],
-                    "reading": item["reading"],
-                    "amount": item["amount"],
-                    "districts": item["districts"],
-                    "sourceUrl": f"{agenda.url}#page={item['page']}",
-                    "agenda": as_agenda(item),
-                }
-                for agenda in agendas.filter(date=meeting).order_by("title")
-                for item in agenda.items
-            ],
-        })
+        items = [item_json(agenda, item)
+                 for agenda in agendas.filter(date=meeting).order_by("title")
+                 for item in agenda.items]
+        return Response({"meetingDate": meeting, "items": items})
 
 
 def is_administration(sponsor: str) -> bool:
@@ -64,11 +64,11 @@ def vote_numbers(workspace_id, slug: str) -> dict:
 
     mayor = [votes[slug] for (_, title, _), votes in split.items()
              if any(map(is_administration, item_details(title.upper())[2]))]
+    yes = mayor.count("yes")
     return {
         "splitVotes": len(split),
         "agreement": agreement(list(split.values()), slug),
-        "mayorItems": {"yes": mayor.count("yes"), "of": len(mayor),
-                       "share": round(mayor.count("yes") / len(mayor), 2) if mayor else None},
+        "mayorItems": {"yes": yes, "of": len(mayor), "share": round(yes / len(mayor), 2) if mayor else None},
     }
 
 

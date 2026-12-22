@@ -14,9 +14,8 @@ KEY_RECORD = "key_record"
 
 
 def known_before(record, cutoff):
-    """Whether a key record certainly happened before `cutoff` (a date): its whole dated period (the day, month or
-    year its date_precision gives) ends before the cutoff. A record without a date, or of unknown precision, can't
-    be shown to, so it is not."""
+    """Whether a key record's whole dated period (day, month or year) ends before `cutoff`.
+    False for a record with no date or an unknown precision."""
     if record.date is None or record.date_precision == DatePrecision.UNKNOWN:
         return False
     if record.date_precision == DatePrecision.YEAR:
@@ -31,29 +30,17 @@ def known_before(record, cutoff):
 
 def find_evidence(version, agenda_text, k=None, agenda_embedding=None, *, topic=None, diverse=False, cutoff=None,
                   exclude_terms=()):
-    """The k pieces of this dossier version closest to the agenda text, best first; k defaults to
-    settings.SIMULATION_EVIDENCE_COUNT. Pass `agenda_embedding` (DossierEmbedder.embed_question of the same text)
-    when searching several versions for one agenda, so the text is embedded once.
+    """The k pieces of this dossier version closest to the agenda text, best first
+    (k defaults to SIMULATION_EVIDENCE_COUNT).
 
-    topic:   a category id. The member's issue position on that topic (the piece whose source_id is the topic) is
-             added after the k pieces as one more, unless the search already found it. It never takes the place of
-             a found piece, so there are at most k + 1 pieces, and none twice.
-    diverse: choose the k pieces by maximal marginal relevance (see most_relevant_and_diverse) instead of plain
-             closest-first. Off, the default, is the original search.
+    agenda_embedding: the agenda text already embedded, to embed it once when searching several versions
+    topic:   a category id; the member's issue position on it is added as one extra piece if not already found
+    diverse: pick by maximal marginal relevance (most_relevant_and_diverse) instead of closest-first
+    cutoff:  a date, for evaluations: only key records known_before() it can be found, and no topic is added
+    exclude_terms: pieces containing any of these (case ignored) are skipped
 
-    cutoff:  a date, for an evaluation against a past vote (simulation.evaluation): only key records that
-             known_before() the cutoff can be found. Every other piece (quotes, issue positions, profile, style,
-             bloc) has no date, so none of them can, and no topic issue position is added. None, the default,
-             searches everything.
-    exclude_terms: pieces whose text contains any of these (case ignored) can't be found, e.g. the result of the
-             vote being evaluated.
-
-    The votes the crawler added from the minutes (their text has "Roll call: ") take at most half of the k places,
-    so the hundred or more of them a member has don't push out what the team wrote; either kind fills the places
-    the other can't.
-
-    Each piece gets a `score` (1 = same meaning, 0 = unrelated) and `pinned` (True for the topic's issue position,
-    whether it was added or already found)."""
+    Crawled roll-call votes take at most half of the k places, so they don't push out what the team wrote.
+    Each piece gets a `score` (1 = same meaning, 0 = unrelated) and `pinned` (True for the topic's position)."""
     k = settings.SIMULATION_EVIDENCE_COUNT if k is None else k
     embedder = DossierEmbedder()
     if not DossierEmbedding.objects.filter(dossier_version=version).exists():
@@ -94,8 +81,7 @@ def find_evidence(version, agenda_text, k=None, agenda_embedding=None, *, topic=
 
 
 def closest(pieces, k, diverse):
-    """The k pieces of a closest-first queryset to take: the first k, or with `diverse`, k chosen from the
-    SIMULATION_EVIDENCE_POOL closest by maximal marginal relevance."""
+    """The first k pieces of a closest-first queryset, or with `diverse`, k picked from the closest pool by MMR."""
     if not diverse:
         return list(pieces[:k])
     pool = list(pieces[:max(k, settings.SIMULATION_EVIDENCE_POOL)])
@@ -103,15 +89,12 @@ def closest(pieces, k, diverse):
 
 
 def most_relevant_and_diverse(pool, k, relevance_weight):
-    """Maximal marginal relevance: takes k pieces from `pool` (closest-first, each with its `distance` to the
-    agenda) one at a time, each time the one with the best
+    """Maximal marginal relevance: takes k pieces from `pool` (closest-first) one at a time, each time the best
 
-        relevance_weight * (closeness to the agenda) - (1 - relevance_weight) * (its highest similarity to a piece
-        already taken)
+        relevance_weight * closeness - (1 - relevance_weight) * (highest similarity to a piece already taken)
 
-    so near-repeats of a taken piece lose their place to the next closest piece that says something else.
-    relevance_weight 1.0 gives the plain closest-first order. Ties go to the closer piece, so the same data always
-    gives the same choice. This makes room for other evidence; it can't tell whether that evidence agrees or not."""
+    so near-repeats lose their place to pieces that say something else. Weight 1.0 is plain closest-first.
+    Ties go to the closer piece."""
     if len(pool) <= k:
         return list(pool)
 
