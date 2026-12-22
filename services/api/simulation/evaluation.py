@@ -31,6 +31,7 @@ from ai.llm import AI_CREDITS_EXHAUSTED, ask_member, failure_reason, member_fail
 from ai.retrieval import find_evidence
 from council.officers import current_offices
 from council.simulation_version import council_versions
+from crawler.dossiers import voting_habits
 from simulation.serializers import AgendaSerializer
 from simulation.services import with_sponsor_names
 from simulation.voting import ABSTAIN, ACTUAL_VOTES, STANCE_SCORES
@@ -150,6 +151,7 @@ def predict(case, workspace_id, *, dry_run=False):
             raise EvaluationError(f"Not active members of this workspace: {', '.join(sorted(unknown))}")
         versions = [v for v in versions if v.dossier.member.slug in wanted]
     offices = current_offices(workspace_id, [str(v.dossier.member_id) for v in versions], on=case["meetingDate"])
+    habits = voting_habits(workspace_id, before=case["cutoff"])  # only roll calls before the cutoff
 
     agenda_text = f"{agenda['title']}. {agenda['description']}"
     agenda_embedding = DossierEmbedder().embed_question(agenda_text)
@@ -168,6 +170,7 @@ def predict(case, workspace_id, *, dry_run=False):
             "versionNo": chosen.version.version_no,
             "basis": chosen.basis,
             "councilOffices": list(member_offices),
+            "votingHabit": habits.get(chosen.dossier.member.slug, ""),
             "sponsor": member_id in sponsor_ids,
             "evidence": [_piece(f"E{n}", p) for n, p in enumerate(pieces, start=1)],
         }
@@ -179,7 +182,7 @@ def predict(case, workspace_id, *, dry_run=False):
         else:
             try:
                 result = ask_member(chosen.version, agenda, pieces, sponsor=entry["sponsor"],
-                                    offices=member_offices, withhold_undated=True)
+                                    offices=member_offices, habit=entry["votingHabit"], withhold_undated=True)
             except Exception as error:  # noqa: BLE001 - one member's failure is recorded, the others go on
                 code = member_failure_code(error)
                 credits_out = code == AI_CREDITS_EXHAUSTED

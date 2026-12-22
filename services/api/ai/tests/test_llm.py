@@ -122,6 +122,24 @@ class AskMemberTests(SimpleTestCase):
         for word in ("confidence", "concerns", "levers", "questions"):
             self.assertIn(word, kwargs["system"])
 
+    def test_voting_habit_line_only_when_given(self):
+        habit = "On 45 roll calls since January 2024 where the council divided, voted no on 20 (44%)."
+        with fake_claude() as create:
+            ask_member(VERSION, AGENDA, PIECES, habit=habit)
+        self.assertIn(f"Voting habit: {habit}\n", create.call_args.kwargs["messages"][0]["content"])
+        self.assertNotIn("Voting habit:", self.question_for(AGENDA))
+
+    def test_quoting_the_voting_habit_is_flagged(self):
+        habit = "On 45 roll calls since January 2024 where the council divided, voted no on 24 (53%)."
+        quoting = {**CLAUDE_ANSWER, "reasoning": "She votes no on 53% of contested items (E1)."}
+        with fake_claude(claude_reply(quoting)):
+            flagged = ask_member(VERSION, AGENDA, PIECES, habit=habit)
+        with fake_claude():
+            clean = ask_member(VERSION, AGENDA, PIECES, habit=habit)
+        self.assertEqual([check["code"] for check in flagged["checks"]], ["habit_quoted"])
+        self.assertIn("53%", flagged["checks"][0]["message"])
+        self.assertEqual(clean["checks"], [])
+
     def test_no_evidence(self):
         with fake_claude() as create:
             result = ask_member(VERSION, AGENDA, [])

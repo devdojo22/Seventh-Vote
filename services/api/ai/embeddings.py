@@ -66,8 +66,10 @@ class DossierEmbedder:
                 })
 
         for record in version.key_records.all():
+            # A title that already ends a sentence ("... approved.") gets no second period.
+            title = record.title if record.title.endswith(".") else f"{record.title}."
             add("key_record", record.lineage_id,
-                f"{record.get_record_type_display()}: {record.title}. Outcome: {record.get_outcome_display()}. "
+                f"{record.get_record_type_display()}: {title} Outcome: {record.get_outcome_display()}. "
                 f"{PROCEDURAL_NOTE if record.record_type == KeyRecord.RecordType.PROCEDURAL_VOTE else ''}"
                 f"{record.description} {record.date_text}",
                 record.source_name, record.source_url)

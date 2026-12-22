@@ -7,12 +7,16 @@
 # yourself on deployment day, after a database backup. Until then /api/health is 503, so the api stays unhealthy
 # and `up` does not start the gateway (the site stays offline rather than half-migrated): back up, migrate, then
 # run `up -d` again.
+# restart: unless-stopped brings a service back when it crashes and after a server reboot (Docker itself starts on
+# boot). A service stopped with `docker compose stop` stays stopped.
 
 services:
   db:
+    restart: unless-stopped
     ports: !reset []
 
   auth:
+    restart: unless-stopped
     image: seventh-vote-auth-prod  # not the dev image's name (seventh-vote-auth): a prod build would replace it
     build:
       context: ./services/auth
@@ -23,8 +27,10 @@ services:
       TRUST_PROXY_HOPS: "2"
 
   api:
+    restart: unless-stopped
     command: !reset null  # the image's gunicorn command (services/api/Dockerfile)
-    volumes: !reset []
+    volumes: !override  # no source folder; only the crawler's downloaded files
+      - source_files:/data/sources
     ports: !reset []
 
   frontend:
@@ -34,6 +40,7 @@ services:
     # Its own name: with build, compose tags the result with `image`, and the dev gateway's nginx:1.27-alpine must
     # stay the plain nginx image.
     image: seventh-vote-gateway
+    restart: unless-stopped
     build:
       context: .
       dockerfile: gateway/Dockerfile

@@ -7,6 +7,7 @@ from pgvector.django import CosineDistance
 from ai.embeddings import DossierEmbedder
 from ai.models import DossierEmbedding
 from council.models import DatePrecision, KeyRecord
+from crawler.dossiers import ROLL_CALL
 
 ISSUE_POSITION = "issue_position"
 KEY_RECORD = "key_record"
@@ -47,6 +48,10 @@ def find_evidence(version, agenda_text, k=None, agenda_embedding=None, *, topic=
     exclude_terms: pieces whose text contains any of these (case ignored) can't be found, e.g. the result of the
              vote being evaluated.
 
+    The votes the crawler added from the minutes (their text has "Roll call: ") take at most half of the k places,
+    so the hundred or more of them a member has don't push out what the team wrote; either kind fills the places
+    the other can't.
+
     Each piece gets a `score` (1 = same meaning, 0 = unrelated) and `pinned` (True for the topic's issue position,
     whether it was added or already found)."""
     k = settings.SIMULATION_EVIDENCE_COUNT if k is None else k
@@ -68,11 +73,9 @@ def find_evidence(version, agenda_text, k=None, agenda_embedding=None, *, topic=
         closest_first = closest_first.filter(kind=KEY_RECORD, source_id__in=dated)
     for term in exclude_terms:
         closest_first = closest_first.exclude(text__icontains=term)
-    if diverse:
-        pool = list(closest_first[:max(k, settings.SIMULATION_EVIDENCE_POOL)])
-        pieces = most_relevant_and_diverse(pool, k, settings.SIMULATION_EVIDENCE_DIVERSITY)
-    else:
-        pieces = list(closest_first[:k])
+    written = closest(closest_first.exclude(text__contains=ROLL_CALL), k, diverse)
+    votes = closest(closest_first.filter(text__contains=ROLL_CALL), max(k // 2, k - len(written)), diverse)
+    pieces = sorted(written[:k - len(votes)] + votes, key=lambda piece: (piece.distance, piece.id))
 
     for piece in pieces:
         piece.pinned = False
@@ -88,6 +91,15 @@ def find_evidence(version, agenda_text, k=None, agenda_embedding=None, *, topic=
     for piece in pieces:
         piece.score = round(1 - piece.distance, 3)
     return pieces
+
+
+def closest(pieces, k, diverse):
+    """The k pieces of a closest-first queryset to take: the first k, or with `diverse`, k chosen from the
+    SIMULATION_EVIDENCE_POOL closest by maximal marginal relevance."""
+    if not diverse:
+        return list(pieces[:k])
+    pool = list(pieces[:max(k, settings.SIMULATION_EVIDENCE_POOL)])
+    return most_relevant_and_diverse(pool, k, settings.SIMULATION_EVIDENCE_DIVERSITY)
 
 
 def most_relevant_and_diverse(pool, k, relevance_weight):

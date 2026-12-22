@@ -8,3 +8,4 @@ PyJWT==2.15.1
 anthropic==2.21.0  # ai/llm.py reads its credit and spend-limit error classes
 gunicorn==27.0.1
 fastembed==0.9.1  # M4/03: local embedding model (ONNX, CPU)
+httpx==0.29.0  # crawler/fetch.py; already installed with fastembed (huggingface_hub), pinned because the crawler uses it

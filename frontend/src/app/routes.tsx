@@ -15,6 +15,8 @@ import { DossierEditorPage } from '@/features/dossiers/DossierEditorPage';
 import { DossierPage } from '@/features/dossiers/DossierPage';
 import { DossiersPage } from '@/features/dossiers/DossiersPage';
 import { DossierVersionPage } from '@/features/dossiers/DossierVersionPage';
+import { HistoryPage } from '@/features/history/HistoryPage';
+import { RunPage } from '@/features/history/RunPage';
 import { MethodologyPage } from '@/features/methodology/MethodologyPage';
 import { PrepPage } from '@/features/prep/PrepPage';
 import { ProfilePage } from '@/features/profile/ProfilePage';
@@ -70,6 +72,8 @@ export const routes: RouteObject[] = [
                       { path: 'method', element: <MethodologyPage />, handle: page('Methodology') },
                     ],
                   },
+                  { path: 'history', element: <HistoryPage />, handle: page('History') },
+                  { path: 'history/:runId', element: <RunPage />, handle: page('Saved run') },
                   { path: 'dossiers', element: <DossiersPage />, handle: page('Dossiers') },
                   {
                     path: 'dossiers/new',

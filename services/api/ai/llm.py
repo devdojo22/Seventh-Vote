@@ -6,24 +6,33 @@ import anthropic
 from django.conf import settings
 
 STANCES = ["Strong Support", "Lean Support", "Undecided", "Abstain", "Lean Oppose", "Strong Oppose"]
-CONFIDENCES = ["High", "Medium", "Low"]  
+CONFIDENCES = ["High", "Medium", "Low"]
 LIST_OF_TEXT = {"type": "array", "items": {"type": "string"}}
 
+# The shape of Claude's answer for one member; every field is required.
+ANSWER_FIELDS = {
+    "stance": {"type": "string", "enum": STANCES},
+    "confidence": {"type": "string", "enum": CONFIDENCES},
+    "answer": {"type": "string"},
+    "reasoning": {"type": "string"},
+    "concerns": LIST_OF_TEXT,
+    "levers": LIST_OF_TEXT,
+    "questions": LIST_OF_TEXT,
+    "citations": LIST_OF_TEXT,
+}
 ANSWER_SHAPE = {
     "type": "object",
-    "properties": {
-        "stance": {"type": "string", "enum": STANCES},
-        "confidence": {"type": "string", "enum": CONFIDENCES},  
-        "answer": {"type": "string"},
-        "reasoning": {"type": "string"},
-        "concerns": LIST_OF_TEXT,  
-        "levers": LIST_OF_TEXT,  
-        "questions": LIST_OF_TEXT, 
-        "citations": LIST_OF_TEXT,
-    },
-    "required": ["stance", "confidence", "answer", "reasoning", "concerns", "levers", "questions", "citations"],
+    "properties": ANSWER_FIELDS,
+    "required": list(ANSWER_FIELDS),
     "additionalProperties": False,
 }
+
+# Failure codes saved on a run (SimulationRun.failures) and shown by the page (simulation.errors).
+AI_CREDITS_EXHAUSTED = "ai_credits_exhausted"
+AI_PROVIDER_ERROR = "ai_provider_error"
+AI_TIMEOUT = "ai_timeout"
+AI_INVALID_RESPONSE = "ai_invalid_response"
+SERVER_ERROR = "server_error"
 
 INSTRUCTIONS = """You are simulating a city council member so that a team can rehearse pitching an agenda item.
 
@@ -37,8 +46,13 @@ Answer as this member would: their positions, their voting record, their style o
 Use only the evidence given. Do not invent votes, quotes or facts.
 
 Start from the base rate: most items that reach a council floor vote pass, and most members vote yes on them.
-Predict a no vote only when the evidence gives a reason for one. Choose "Undecided" only when the evidence
-pulls both ways about equally; thin or missing evidence on an ordinary item is not a reason for Undecided.
+When a "Voting habit" line is given, it counts this member's own roll calls when the council divided (some
+members voted yes, some no): on an item that is likely to be contested (a cost, a deal, a zoning or permit fight,
+an appeal), start from that member's own rate instead. It describes the member, not this item: do not cite it,
+and do not repeat its counts or percentages in any field.
+Predict a no vote only when the evidence, or that habit on a contested item, gives a reason for one. Choose
+"Undecided" only when the evidence pulls both ways about equally; thin or missing evidence on an ordinary item is
+not a reason for Undecided.
 
 Weigh the evidence by these rules:
 - A recorded vote outweighs a statement. Words like "open to" or "not opposed to" are weak evidence:
@@ -151,22 +165,17 @@ def get_client():
         return _client
 
 
-AI_CREDITS_EXHAUSTED = "ai_credits_exhausted"
-
-
-# Read by name, so an SDK without one of them can't turn every API error into an AttributeError.
-_CREDIT_ERRORS = tuple(
-    cls for cls in (getattr(anthropic, name, None) for name in (
-        "PaymentRequiredError", "EnforcedSpendLimitReachedError", "ContractSpendLimitReachedError",
-    )) if isinstance(cls, type)
+CREDIT_ERRORS = (
+    anthropic.PaymentRequiredError,  # no credit left (402)
+    anthropic.EnforcedSpendLimitReachedError,  # the monthly spend limit (429; retrying can't help)
+    anthropic.ContractSpendLimitReachedError,  # the contract's spend limit (429; retrying can't help)
 )
 
 
 def out_of_credits(error):
-    """Whether `error` means the Anthropic account can't pay for more requests: no credit left (402), or the
-    monthly or contract spend limit reached (429 without a retry-after; retrying can't help).
-    The last check is for the older form of the low-balance error, a 400 that says so in its message."""
-    if _CREDIT_ERRORS and isinstance(error, _CREDIT_ERRORS):
+    """Whether `error` means the Anthropic account can't pay for more requests. The last check is for the older
+    form of the low-balance error, a 400 that says so in its message."""
+    if isinstance(error, CREDIT_ERRORS):
         return True
     if isinstance(error, anthropic.APIStatusError) and error.status_code == 402:
         return True
@@ -177,11 +186,6 @@ def failure_code(error):
     """A code for the failures the page shows in their own way (simulation.errors), else None."""
     return AI_CREDITS_EXHAUSTED if out_of_credits(error) else None
 
-
-AI_PROVIDER_ERROR = "ai_provider_error"
-AI_TIMEOUT = "ai_timeout"
-AI_INVALID_RESPONSE = "ai_invalid_response" 
-SERVER_ERROR = "server_error" 
 
 def member_failure_code(error):
     """The SimulationRun.failures code for the error one member's call raised."""
@@ -218,9 +222,8 @@ def create_message(deadline, **request):
         except (anthropic.APIStatusError, anthropic.APIConnectionError) as error:
             delay = 2 ** (attempt - 1)  # 1s, then 2s
             if attempt == MAX_ATTEMPTS or not _retryable(error) or time.monotonic() + delay >= deadline:
-                raise
+                raise  # the last attempt always returns or raises here
             time.sleep(delay)
-    raise AssertionError("unreachable")
 
 
 def failure_reason(error):
@@ -351,7 +354,7 @@ def parse_answer(response):
     return result
 
 
-def ask_member(version, agenda, pieces, *, deadline=None, sponsor=False, offices=(), withhold_undated=False):
+def ask_member(version, agenda, pieces, *, deadline=None, sponsor=False, offices=(), habit="", withhold_undated=False):
     """One member's answer to one agenda item.
 
     version:  the member's DossierVersion (who they are)
@@ -360,6 +363,7 @@ def ask_member(version, agenda, pieces, *, deadline=None, sponsor=False, offices
     deadline: time.monotonic() by which the answer must be in; SIMULATION_TIMEOUT_SECONDS from now if None
     sponsor:  whether this member sponsors the item (simulation.services.with_sponsor_names)
     offices:  the council offices the member holds now (council.officers.current_offices), titles as recorded
+    habit:    how the member votes when the council splits (crawler.dossiers.voting_habits), or "" for none
     withhold_undated: leave out the dossier's political style and voice, which are written as a whole and have no
               date, so an evaluation against a past vote (simulation.evaluation) can't show Claude what happened
               after its cutoff. Off, the default, for every simulation run.
@@ -377,9 +381,11 @@ def ask_member(version, agenda, pieces, *, deadline=None, sponsor=False, offices
     style = "withheld for this evaluation" if withhold_undated else as_data(version.political_style) or "unknown"
     voice_text = "Voice:\n<voice>\n" + "\n".join(as_data(line) for line in voice) + "\n</voice>\n\n" if voice else ""
     office_text = f"Council office: {as_data(', '.join(offices))}\n" if offices else ""
+    habit_text = f"Voting habit: {as_data(habit)}\n" if habit else ""
     question = (
         f"Council member: {as_data(version.name)} ({as_data(version.district)})\n"
         f"{office_text}"
+        f"{habit_text}"
         f"Political style: {style}\n\n"
         f"{voice_text}"
         f"Evidence:\n<evidence>\n{evidence_text or '(no evidence found)'}\n</evidence>\n\n"
@@ -413,7 +419,7 @@ def ask_member(version, agenda, pieces, *, deadline=None, sponsor=False, offices
         for label in returned_labels
         if label in labelled
     ]
-    result["checks"] = answer_checks(result, set(labelled), returned_labels, sponsor=sponsor)
+    result["checks"] = answer_checks(result, set(labelled), returned_labels, sponsor=sponsor, habit=habit)
     # How the answer was made, for the saved snapshot and cost reporting; kept apart from Claude's fields.
     result["generation"] = {
         "model": response.model,
@@ -429,19 +435,21 @@ def ask_member(version, agenda, pieces, *, deadline=None, sponsor=False, offices
 # change the stance, the confidence or any text Claude wrote, and they are kept apart from it in "checks".
 
 EVIDENCE_LABEL = re.compile(r"\bE\d+\b")
+PERCENT = re.compile(r"\d+%")
 
 
 def _texts(result):
     return [result["answer"], result["reasoning"], *result["concerns"], *result["levers"], *result["questions"]]
 
 
-def answer_checks(result, given_labels, returned_labels, sponsor=False):
+def answer_checks(result, given_labels, returned_labels, sponsor=False, habit=""):
     """The checks one answer fails, as [{"code", "message"}], in a fixed order.
 
     result:          the answer, with its citations already limited to the given labels
     given_labels:    the evidence labels in the prompt (E1, E2, ...)
     returned_labels: the citation labels Claude returned, before the ones not given were dropped
-    sponsor:         whether the member sponsors the item (agenda "sponsorNames")"""
+    sponsor:         whether the member sponsors the item (agenda "sponsorNames")
+    habit:           the "Voting habit" line given in the prompt, or "" for none"""
     checks = []
 
     def flag(code, message):
@@ -477,4 +485,11 @@ def answer_checks(result, given_labels, returned_labels, sponsor=False):
     if dropped:
         flag("dropped_citations",
              f"Citations to evidence that wasn't provided were removed: {', '.join(dropped)}.")
+    # "It describes the member, not this item: do not cite it, and do not repeat its counts or percentages"
+    in_text = {figure for text in _texts(result) for figure in PERCENT.findall(text)}
+    quoted = sorted(set(PERCENT.findall(habit)) & in_text)
+    if quoted:
+        flag("habit_quoted",
+             f"The text repeats the voting-habit figures ({', '.join(quoted)}), which describe the member, "
+             "not this item.")
     return checks
