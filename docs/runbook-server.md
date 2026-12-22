@@ -84,7 +84,7 @@ Limits worth knowing:
 From any computer:
 
 ```bash
-curl -sI https://<domain>/ | grep -iE 'content-security-policy|x-frame-options|strict-transport'
+curl -sI https://<domain>/ | grep -iE 'content-security-policy|x-frame-options|strict-transport'  # each once
 curl -s https://<domain>/api/health ; curl -s https://<domain>/auth/health      # {"status":"ok"} twice
 echo | openssl s_client -connect <domain>:443 -servername <domain> 2>/dev/null | openssl x509 -noout -enddate
 curl -s -m 5 http://<server IP>:8080/ || echo "8080 closed from outside: good"

@@ -1,14 +1,12 @@
 """Evaluate the AI's predictions against a past vote, without showing it that vote (simulation.evaluation).
 
-Step 1, predict: blind predictions from evidence dated before the cutoff, saved to a file. It never reads actual
-votes. Each member asked is one real Claude call (the API key must be set), so check the case first with --dry-run,
-which selects the evidence and asks nothing.
+Step 1, predict: blind predictions from evidence dated before the cutoff, saved to a file. Each member is one
+real Claude call, so check the case first with --dry-run (selects the evidence, asks nothing).
 
     python manage.py evaluate_predictions predict --workspace <uuid> --case case.json --out predictions.json --dry-run
     python manage.py evaluate_predictions predict --workspace <uuid> --case case.json --out predictions.json
 
-Step 2, score: the saved predictions against verified actual votes from a separate file. No Claude call, no
-database access; the same two files always give the same report.
+Step 2, score: the saved predictions against verified actual votes from a separate file. No Claude call.
 
     python manage.py evaluate_predictions score --predictions predictions.json --actual actual.json --out report.json
 
@@ -29,13 +27,22 @@ from django.core.management.base import BaseCommand, CommandError
 from simulation import evaluation
 
 
-def _read_json(path):
+def _read_text(path):
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
+        return Path(path).read_text(encoding="utf-8")
     except OSError as error:
         raise CommandError(f"Can't read {path}: {error.strerror}") from None
+
+
+def _parse_json(path, text):
+    try:
+        return json.loads(text)
     except json.JSONDecodeError as error:
         raise CommandError(f"{path} is not valid JSON: {error}") from None
+
+
+def _read_json(path):
+    return _parse_json(path, _read_text(path))
 
 
 def _write_new(path, text):
@@ -87,9 +94,11 @@ class Command(BaseCommand):
         self.stdout.write(f"{len(statuses)} members, {statuses.count('predicted')} predicted, "
                           f"{statuses.count('unavailable')} unavailable, {statuses.count('not_asked')} not asked.")
         for p in result["predictions"]:
-            self.stdout.write(f"  {p['memberSlug']}: {len(p['evidence'])} evidence pieces before the cutoff"
-                              + (f", {p['stance']} ({p['confidence']})" if p["status"] == "predicted" else
-                                 f", {p['status']}" + (f": {p['error']}" if p.get("error") else "")))
+            if p["status"] == "predicted":
+                outcome = f"{p['stance']} ({p['confidence']})"
+            else:
+                outcome = p["status"] + (f": {p['error']}" if p.get("error") else "")
+            self.stdout.write(f"  {p['memberSlug']}: {len(p['evidence'])} evidence pieces before the cutoff, {outcome}")
         usage = result["usage"]
         self.stdout.write(f"Claude usage: {usage['inputTokens']} input + {usage['outputTokens']} output tokens "
                           f"({result['model']}).")
@@ -97,13 +106,8 @@ class Command(BaseCommand):
 
     def _score(self, options):
         path = options["predictions"]
-        text = Path(path).read_text(encoding="utf-8") if Path(path).is_file() else None
-        if text is None:
-            raise CommandError(f"Can't read {path}.")
-        try:
-            predictions = json.loads(text)
-        except json.JSONDecodeError as error:
-            raise CommandError(f"{path} is not valid JSON: {error}") from None
+        text = _read_text(path)  # the raw text too: its hash goes in the report
+        predictions = _parse_json(path, text)
         actual = evaluation.parse_actual(_read_json(options["actual"]))
         report = evaluation.score(predictions, actual)
         report["predictionsSha256"] = evaluation.sha256(text)

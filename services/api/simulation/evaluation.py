@@ -1,22 +1,14 @@
-"""M5: evaluating the AI's predictions against a past vote, without showing it that vote.
+"""Evaluating the AI's predictions against a past vote, without showing it that vote.
 
-An evaluation has two steps, kept apart so the result of the vote can't reach the prediction:
+Two steps, kept apart so the actual vote can't reach the prediction:
 
-1. predict(case): asks Claude for every member's stance on a past agenda item, as the simulator would, but blind:
-   - Evidence: only key records that certainly happened before the case's cutoff (retrieval.known_before), and
-     none containing the case's exclude terms. Quotes, issue positions, profile, style and bloc have no date, so
-     none of them can be shown to predate the cutoff, and none are searched.
-   - The political style and voice, sent whole on every normal run, are left out for the same reason.
-   - Council offices are those held on the meeting date.
-   The result (every prediction, the evidence each was made from, the method) is saved to a file before any
-   actual vote is read. predict() never reads actual votes.
-2. score(predictions, actual): compares the saved predictions with verified actual votes from a separate file.
-   Pure and deterministic: the same two files always give the same report.
+1. predict(case): asks Claude for every member's stance, blind. Evidence is limited to key records dated before
+   the cutoff, without the case's exclude terms; undated dossier text is withheld; offices are those held on the
+   meeting date. The result is saved to a file. It never reads actual votes.
+2. score(predictions, actual): compares the saved predictions with verified actual votes from another file.
 
-Scoring uses the Compare panel's rule (voting.compare_votes): a prediction is correct when yes / not yes matches,
-so an abstention, actual or predicted, counts like a no. Undecided predictions, predictions that could not be made, members
-whose actual vote is missing and members who did not vote are each counted on their own and kept out of the
-accuracy, which is correct / (correct + incorrect).
+A prediction is correct when yes / not yes matches (an abstention counts like a no), as in voting.compare_votes.
+Accuracy is correct / (correct + incorrect); every other result is counted on its own.
 """
 
 import hashlib
@@ -72,9 +64,8 @@ def _terms(value):
 
 
 def parse_case(data):
-    """A validated case: {"caseId", "meetingDate", "cutoff" (defaults to the meeting date), "agenda" (as a
-    simulation run takes it), "excludeTerms"? [...], "members"? [slug, ...] (defaults to the whole council)}.
-    A case holds no actual votes."""
+    """A validated case: {"caseId", "meetingDate", "cutoff"? (default: meeting date), "agenda",
+    "excludeTerms"?, "members"? (default: whole council)}. A case never holds actual votes."""
     if not isinstance(data, dict):
         raise EvaluationError("The case must be a JSON object.")
     if "votes" in data or "actual" in data:
@@ -103,8 +94,7 @@ def parse_case(data):
 
 
 def parse_actual(data):
-    """Verified actual votes: {"caseId", "verified": true, "source": {"name", "url"}, "votes": {slug: vote}}, each
-    vote one of voting.ACTUAL_VOTES. A member left out has no known actual vote."""
+    """Verified actual votes: {"caseId", "verified": true, "source": {"name", "url"}, "votes": {slug: vote}}."""
     if not isinstance(data, dict):
         raise EvaluationError("The actual-vote file must be a JSON object.")
     if data.get("verified") is not True:
@@ -127,7 +117,7 @@ def parse_actual(data):
 # ---- step 1: predict (never reads actual votes)
 
 def predicted_vote(stance):
-    """As voting.predicted_vote: "Abstain" is a call (scored as not yes), only "Undecided" is no call."""
+    """As voting.predicted_vote, from a stance."""
     if stance == ABSTAIN:
         return "abstain"
     score = STANCE_SCORES[stance]
@@ -140,8 +130,7 @@ def _piece(label, piece):
 
 
 def predict(case, workspace_id, *, dry_run=False):
-    """Blind predictions for a parsed case, as a JSON-ready dict to save before scoring. dry_run=True selects the
-    evidence but asks Claude nothing (every member "not_asked"), to check a case before paying for it."""
+    """Blind predictions for a parsed case, as a JSON-ready dict. dry_run=True selects the evidence only."""
     agenda, sponsor_ids = with_sponsor_names(case["agenda"], workspace_id)
     versions = council_versions(workspace_id)
     if case["members"] is not None:
@@ -222,7 +211,7 @@ def predict(case, workspace_id, *, dry_run=False):
 
 
 def to_json(predictions):
-    """The saved form of predict()'s result: stable key order, so the same predictions give the same bytes."""
+    """Stable JSON: the same predictions always give the same bytes."""
     return json.dumps(predictions, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
@@ -242,7 +231,7 @@ def _result(prediction, actual):
         return "actual_unavailable"
     if actual in NOT_VOTING:
         return "not_voting"
-    # Predictions saved before Abstain was scored have the vote "undecided" for it: the stance says what it was.
+    # Older files saved Abstain as "undecided"; the stance says what it was.
     vote = "abstain" if prediction.get("stance") == ABSTAIN else prediction["vote"]
     if vote == "undecided":
         return "undecided"
@@ -250,8 +239,7 @@ def _result(prediction, actual):
 
 
 def score(predictions, actual):
-    """The evaluation report for saved predictions and parsed actual votes (parse_actual). Every member in either
-    file is reported once; the counts and the accuracy follow the module docstring."""
+    """The evaluation report: every member in either file, once, with the counts and accuracy."""
     if predictions.get("format") != FORMAT:
         raise EvaluationError("Not a predictions file made by evaluate_predictions predict.")
     if actual["caseId"] != predictions["caseId"]:
@@ -266,13 +254,14 @@ def score(predictions, actual):
         prediction, vote = by_slug.get(slug), actual["votes"].get(slug)
         result = _result(prediction, vote)
         counts[result] += 1
+        p = prediction or {}
         members.append({
             "memberSlug": slug,
-            "memberName": prediction["memberName"] if prediction else None,
-            "predicted": prediction.get("vote") if prediction else None,
-            "stance": prediction.get("stance") if prediction else None,
-            "confidence": prediction.get("confidence") if prediction else None,
-            "predictionStatus": prediction["status"] if prediction else "not_in_predictions",
+            "memberName": p.get("memberName"),
+            "predicted": p.get("vote"),
+            "stance": p.get("stance"),
+            "confidence": p.get("confidence"),
+            "predictionStatus": p.get("status", "not_in_predictions"),
             "actual": vote,
             "result": result,
         })

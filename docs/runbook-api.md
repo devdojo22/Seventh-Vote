@@ -76,10 +76,10 @@ stack, with its development web server open to the internet.
 
 To update to a new version:
 
-1. Take a backup (§5).
-2. `git pull`
-3. Apply the API's migrations (see below).
-4. `docker compose $PROD up -d --build`
+1. `git pull`, then take a backup (§5). Pulling changes only the code on disk, not the running site.
+2. `docker compose $PROD build`: the new images. The site keeps running.
+3. Apply the API's migrations (see below). They need the new image, so after the build.
+4. `docker compose $PROD up -d`
 5. Check `docker compose $PROD ps`: api healthy within about 30 seconds.
 
 **Migrations.** Unlike auth, the API does not apply its own migrations in production. Run them by hand, after the

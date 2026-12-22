@@ -147,8 +147,7 @@ class AnswerTimedOut(SimulationProblem):
 
 
 class InvalidAnswer(SimulationProblem):
-    """Claude replied, but not with a complete answer in the required shape (refused, cut off, no text, not
-    JSON, or fields missing or out of range). Nothing from such a reply is used."""
+    """Claude replied, but not with a complete answer in the required shape. Nothing from it is used."""
 
 
 _client = None
@@ -156,8 +155,8 @@ _client_lock = threading.Lock()
 
 
 def get_client():
-    """One shared Anthropic client, reusing connections. Locked because a simulation's first calls come from
-    several threads at once. The SDK's own retries are off: create_message() retries within the deadline."""
+    """One shared Anthropic client (locked: a run's first calls come from several threads).
+    The SDK's own retries are off; create_message() does the retrying."""
     global _client
     with _client_lock:
         if _client is None:
@@ -173,8 +172,7 @@ CREDIT_ERRORS = (
 
 
 def out_of_credits(error):
-    """Whether `error` means the Anthropic account can't pay for more requests. The last check is for the older
-    form of the low-balance error, a 400 that says so in its message."""
+    """Whether `error` means the Anthropic account can't pay. The last check catches the older 400 low-balance error."""
     if isinstance(error, CREDIT_ERRORS):
         return True
     if isinstance(error, anthropic.APIStatusError) and error.status_code == 402:
@@ -183,7 +181,7 @@ def out_of_credits(error):
 
 
 def failure_code(error):
-    """A code for the failures the page shows in their own way (simulation.errors), else None."""
+    """AI_CREDITS_EXHAUSTED for an out-of-credits error, else None."""
     return AI_CREDITS_EXHAUSTED if out_of_credits(error) else None
 
 
@@ -209,9 +207,8 @@ def _retryable(error):
 
 
 def create_message(deadline, **request):
-    """messages.create(), retried on transient errors, with every attempt (and the waits between them) ending
-    by `deadline` (a time.monotonic() value). The SDK's retries can't be used for this: each of its attempts
-    gets the full timeout again, so a slow answer could outlive the request."""
+    """messages.create(), retried on transient errors, all within `deadline` (a time.monotonic() value).
+    Not the SDK's retries: each of those gets the full timeout again."""
     for attempt in range(1, MAX_ATTEMPTS + 1):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -227,8 +224,8 @@ def create_message(deadline, **request):
 
 
 def failure_reason(error):
-    """The run's saved (and returned) error for `error`: never the raw exception text, which can hold Anthropic
-    response bodies, database errors or server configuration. The full error goes to the log instead."""
+    """A safe message for the run's error. Never the raw exception text (it can hold internal details);
+    that goes to the log."""
     if isinstance(error, SimulationProblem):
         return str(error)
     if out_of_credits(error):
@@ -246,7 +243,7 @@ def failure_reason(error):
 
 
 def context_lines(context):
-    """The agenda's `context` (validated by simulation.serializers.AgendaSerializer) as prompt lines."""
+    """The agenda's `context` as prompt lines."""
     if not context:
         return []
     lines = []
@@ -269,9 +266,7 @@ def context_lines(context):
 
 
 def sponsor_text(agenda, sponsor):
-    """The sponsor lines of the question. `agenda["sponsorNames"]` is set by simulation.services from
-    simulation.sponsors (the council members found to sponsor the item); absent, nothing is added. `sponsor` says
-    whether this member is one of them (decided by member id, not by name)."""
+    """The sponsor lines of the question, or "" when no sponsor was found. `sponsor`: this member is one."""
     names = agenda.get("sponsorNames")
     if not names:
         return ""
@@ -293,11 +288,9 @@ def voice_lines(version):
     return lines
 
 
-# The tags that mark sections of the question. Text from the team or the dossiers can't open or close one: inside
-# untrusted text, "<agenda>" becomes "‹agenda›", so a description can't end the agenda section and add its own.
+# Section tags of the question. In untrusted text "<agenda>" becomes "‹agenda›", so it can't open or close one.
 DATA_TAGS = ("agenda", "evidence", "voice")
-# The attributes part stays on one line and is short, so a lone "<evidence" can't reach a ">" far away in the
-# text; its "<" is replaced either way, so no tag can open.
+# The attribute part is short and on one line, so a lone "<evidence" can't reach a far-away ">".
 _DATA_TAG = re.compile(r"<\s*(/?)\s*(" + "|".join(DATA_TAGS) + r")\b([^<>\n]{0,80})>?", re.IGNORECASE)
 
 
@@ -307,8 +300,7 @@ def as_data(text):
 
 
 def agenda_text(agenda):
-    """The agenda section of the question: everything the team wrote about the item. The sponsor lines are not
-    in it: they come from the server's own match (simulation.sponsors), so text the team wrote can't pose as one."""
+    """The agenda section: everything the team wrote. Sponsor lines are added apart, from the server's own match."""
     lines = [
         f"Agenda item: {agenda.get('title', '')}",
         f"Description: {agenda.get('description', '')}",
@@ -328,9 +320,7 @@ def _is_text_list(value):
 
 
 def parse_answer(response):
-    """Claude's answer from `response`, checked against ANSWER_SHAPE. The structured output format should
-    guarantee the shape; this check makes sure a reply that doesn't keep to it fails this member with a clear
-    reason, instead of being saved or breaking the run."""
+    """Claude's answer from `response`, checked against ANSWER_SHAPE; raises InvalidAnswer if it doesn't fit."""
     if response.stop_reason in ("refusal", "max_tokens"):
         raise InvalidAnswer(f"Claude did not finish the answer ({response.stop_reason}).")
     text = next((block.text for block in response.content if block.type == "text"), None)
@@ -357,20 +347,16 @@ def parse_answer(response):
 def ask_member(version, agenda, pieces, *, deadline=None, sponsor=False, offices=(), habit="", withhold_undated=False):
     """One member's answer to one agenda item.
 
-    version:  the member's DossierVersion (who they are)
-    agenda:   the validated agenda: {"title", "description", "category"?, "ask"?, "context"?, "sponsorNames"?}
-    pieces:   the DossierEmbedding rows found by find_evidence()
-    deadline: time.monotonic() by which the answer must be in; SIMULATION_TIMEOUT_SECONDS from now if None
-    sponsor:  whether this member sponsors the item (simulation.services.with_sponsor_names)
-    offices:  the council offices the member holds now (council.officers.current_offices), titles as recorded
-    habit:    how the member votes when the council splits (crawler.dossiers.voting_habits), or "" for none
-    withhold_undated: leave out the dossier's political style and voice, which are written as a whole and have no
-              date, so an evaluation against a past vote (simulation.evaluation) can't show Claude what happened
-              after its cutoff. Off, the default, for every simulation run.
-    Returns {"stance", "confidence", "answer", "reasoning", "concerns", "levers", "questions",
-             "citations": [{"label", "kind", "text", "sourceName", "sourceUrl"}], "checks", "generation"}.
-    Raises InvalidAnswer when the reply can't be used, AnswerTimedOut past the deadline, and the Anthropic error
-    when the call fails."""
+    version:  the member's DossierVersion
+    agenda:   {"title", "description", "category"?, "ask"?, "context"?, "sponsorNames"?}
+    pieces:   the evidence from find_evidence()
+    deadline: time.monotonic() to answer by; SIMULATION_TIMEOUT_SECONDS from now if None
+    sponsor:  whether this member sponsors the item
+    offices:  the council offices the member holds now
+    habit:    how the member votes when the council splits, or ""
+    withhold_undated: leave out the undated political style and voice (for evaluations against a past vote)
+    Returns Claude's fields plus "citations" (with their sources), "checks" and "generation".
+    Raises InvalidAnswer, AnswerTimedOut, or the Anthropic error."""
 
     labelled = {f"E{number}": piece for number, piece in enumerate(pieces, start=1)}
     evidence_text = "\n".join(
@@ -420,7 +406,7 @@ def ask_member(version, agenda, pieces, *, deadline=None, sponsor=False, offices
         if label in labelled
     ]
     result["checks"] = answer_checks(result, set(labelled), returned_labels, sponsor=sponsor, habit=habit)
-    # How the answer was made, for the saved snapshot and cost reporting; kept apart from Claude's fields.
+    # How the answer was made (for the snapshot and cost reports), kept apart from Claude's fields.
     result["generation"] = {
         "model": response.model,
         "effort": settings.LLM_EFFORT,
@@ -431,8 +417,7 @@ def ask_member(version, agenda, pieces, *, deadline=None, sponsor=False, offices
 
 
 # --- Output checks ----------------------------------------------------------------------------------------
-# Each check flags an answer that breaks one of the rules in INSTRUCTIONS. They are warnings only: they never
-# change the stance, the confidence or any text Claude wrote, and they are kept apart from it in "checks".
+# Each check flags an answer that breaks a rule in INSTRUCTIONS. Warnings only: the answer itself is never changed.
 
 EVIDENCE_LABEL = re.compile(r"\bE\d+\b")
 PERCENT = re.compile(r"\d+%")
@@ -445,11 +430,11 @@ def _texts(result):
 def answer_checks(result, given_labels, returned_labels, sponsor=False, habit=""):
     """The checks one answer fails, as [{"code", "message"}], in a fixed order.
 
-    result:          the answer, with its citations already limited to the given labels
+    result:          the answer, its citations already limited to the given labels
     given_labels:    the evidence labels in the prompt (E1, E2, ...)
-    returned_labels: the citation labels Claude returned, before the ones not given were dropped
-    sponsor:         whether the member sponsors the item (agenda "sponsorNames")
-    habit:           the "Voting habit" line given in the prompt, or "" for none"""
+    returned_labels: the citation labels Claude returned, before unknown ones were dropped
+    sponsor:         whether the member sponsors the item
+    habit:           the "Voting habit" line in the prompt, or "" for none"""
     checks = []
 
     def flag(code, message):
@@ -476,8 +461,8 @@ def answer_checks(result, given_labels, returned_labels, sponsor=False, habit=""
         flag("confidence_without_evidence",
              f"No dossier evidence was found, but the confidence is {result['confidence']} rather than Low.")
     # "Only labels from the list."
-    unknown_in_text = sorted({label for text in _texts(result) for label in EVIDENCE_LABEL.findall(text)}
-                             - set(given_labels), key=lambda label: int(label[1:]))
+    labels_in_text = {label for text in _texts(result) for label in EVIDENCE_LABEL.findall(text)}
+    unknown_in_text = sorted(labels_in_text - set(given_labels), key=lambda label: int(label[1:]))
     if unknown_in_text:
         flag("unknown_label_in_text",
              f"The text refers to evidence that wasn't provided: {', '.join(unknown_in_text)}.")
@@ -486,8 +471,8 @@ def answer_checks(result, given_labels, returned_labels, sponsor=False, habit=""
         flag("dropped_citations",
              f"Citations to evidence that wasn't provided were removed: {', '.join(dropped)}.")
     # "It describes the member, not this item: do not cite it, and do not repeat its counts or percentages"
-    in_text = {figure for text in _texts(result) for figure in PERCENT.findall(text)}
-    quoted = sorted(set(PERCENT.findall(habit)) & in_text)
+    figures_in_text = {figure for text in _texts(result) for figure in PERCENT.findall(text)}
+    quoted = sorted(set(PERCENT.findall(habit)) & figures_in_text)
     if quoted:
         flag("habit_quoted",
              f"The text repeats the voting-habit figures ({', '.join(quoted)}), which describe the member, "

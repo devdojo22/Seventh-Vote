@@ -1,4 +1,4 @@
-"""M4/05: simulation errors, in the API's standard body {"error", "code", "details"?} (core.exceptions)."""
+"""Simulation errors, in the API's standard body {"error", "code", "details"?}."""
 
 from rest_framework import status
 from rest_framework.exceptions import APIException
@@ -15,8 +15,8 @@ class LlmNotConfigured(APIException):
 
 
 class SimulationFailed(APIException):
-    """502: Claude did not answer for every member. The failed run is saved; its id is in `details`.
-    The message is the run's error, which ai.llm.failure_reason keeps free of internal details."""
+    """502: the run failed (no member answered, or the vote can't be counted).
+    The failed run is saved; its id is in `details`."""
 
     status_code = status.HTTP_502_BAD_GATEWAY
     default_detail = "The AI simulation failed. Try again."
@@ -28,15 +28,14 @@ class SimulationFailed(APIException):
 
 
 class AiCreditsExhausted(SimulationFailed):
-    """503: the Anthropic account is out of credits or at its spend limit (ai.llm.out_of_credits). The message
-    names the support email; trying again won't help until credits are added."""
+    """503: the Anthropic account is out of credits or at its spend limit."""
 
     status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     default_code = AI_CREDITS_EXHAUSTED
 
 
 class RetryNotAvailable(APIException):
-    """409: the run has no failed members to ask again, or a retry of it is already running."""
+    """409: a retry can't help, or one is already running."""
 
     status_code = status.HTTP_409_CONFLICT
     default_detail = "This run has no failed members to retry."
@@ -44,7 +43,7 @@ class RetryNotAvailable(APIException):
 
 
 def run_failed(run):
-    """The error for a failed run: AiCreditsExhausted when it ran out of credits, else SimulationFailed."""
+    """The error to raise for a failed run."""
     if getattr(run, "failure_code", None) == AI_CREDITS_EXHAUSTED:
         return AiCreditsExhausted(run)
     return SimulationFailed(run)

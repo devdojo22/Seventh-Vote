@@ -30,8 +30,7 @@ class AuthenticatedPrincipal:
     workspace_id: str | None
     role: str | None
     permissions: dict[str, bool] | None = field(default=None)
-    # M4/04: the workspace's vote rules {"bodySize", "majorityThreshold", "quorum", "actions", "recusal",
-    # "tieBreak"}; None until its Principal sets them. Saved with each simulation run as they were at its start.
+    # The workspace's vote rules (see _vote_rules); None until its Principal sets them.
     vote_rules: dict | None = field(default=None)
     is_authenticated = True
 
@@ -43,7 +42,7 @@ TIE_BREAKS = ("fails", "chair", "passes")
 
 
 def _positive_int(n) -> bool:
-    # bool is an int subclass in Python; the contract is a whole number of at least 1.
+    # bool is an int in Python, so it is ruled out.
     return isinstance(n, int) and not isinstance(n, bool) and n >= 1
 
 
@@ -65,8 +64,7 @@ def _threshold(value) -> dict | None:
 
 
 def _action_rule(value) -> dict | None:
-    """One action type's rule with only the known fields, or None if it is malformed (so it is left out rather
-    than reaching the vote count)."""
+    """One action type's rule with only the known fields, or None if it is malformed."""
     if not isinstance(value, dict):
         return None
     threshold = _threshold(value.get("threshold"))
@@ -86,9 +84,8 @@ def _action_rule(value) -> dict | None:
 
 
 def _vote_rules(value) -> dict | None:
-    """The vote rules from /auth/me/access, or None if they are not set or the three numbers are not the expected
-    shape. The procedure (actions, recusal, tie-break) is kept too, read leniently: a malformed or repeated action
-    is dropped, and an unknown recusal or tie-break is its default."""
+    """The vote rules from /auth/me/access, or None if unset or the three numbers are wrong.
+    A bad or repeated action is dropped; an unknown recusal or tie-break becomes its default."""
     if not isinstance(value, dict):
         return None
     rules = {key: value.get(key) for key in VOTE_RULE_KEYS}
@@ -135,8 +132,7 @@ def _verified_claims(token: str) -> dict:
         and _is_uuid(claims.get("sub"))
         and (claims.get("wid") is None or _is_uuid(claims.get("wid")))
         and (claims.get("role") is None or claims.get("role") in ROLES)
-        # bool is an int subclass in Python; the contract is a non-negative integer.
-        and isinstance(sv, int)
+        and isinstance(sv, int)  # a whole number of 0 or more, not a bool
         and not isinstance(sv, bool)
         and sv >= 0
     )
@@ -146,9 +142,8 @@ def _verified_claims(token: str) -> dict:
 
 
 def _current_access(token: str) -> dict:
-    """GET /auth/me/access with the caller's own token: the auth service checks sv against
-    users.security_version and returns only the super-admin flag, role and permissions from its database
-    (one membership lookup, no profile). 401 there is 401 here."""
+    """GET /auth/me/access with the caller's token: the auth service checks it is still current and returns the
+    caller's access from its database. Its 401 is our 401."""
     request = Request(
         f"{settings.AUTH_SERVICE_URL}/auth/me/access",
         headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
@@ -162,20 +157,15 @@ def _current_access(token: str) -> dict:
         raise AuthServiceUnavailable()
     except (URLError, TimeoutError, ValueError):
         raise AuthServiceUnavailable()
-    
     if not isinstance(account, dict):
         raise AuthServiceUnavailable()
     return account
 
 
 class AuthServiceJWTAuthentication(BaseAuthentication):
-    """Verifies the access token issued by the auth service, then asks it who the caller is now.
-
-    The token is checked locally first, so malformed or forged tokens never reach the auth service. Whether it
-    is still current (security version, account exists) and what the caller may do come from the auth service
-    on every request, so a password change, removal or role change takes effect on the next request. Returns
-    (AuthenticatedPrincipal, claims).
-    """
+    """Checks the token locally (so forged tokens never reach the auth service), then asks the auth service who
+    the caller is now, on every request: a password, role or membership change applies at once.
+    Returns (AuthenticatedPrincipal, claims)."""
 
     keyword = b"bearer"
 
@@ -193,14 +183,15 @@ class AuthServiceJWTAuthentication(BaseAuthentication):
             raise AuthenticationFailed("Invalid or expired token")
 
         workspace_id = account.get("activeWorkspaceId")
+        # Only the token's own workspace, and only while the membership still exists.
+        same_workspace = workspace_id == claims.get("wid")
         principal = AuthenticatedPrincipal(
             user_id=claims["sub"],
             is_super_admin=account.get("isSuperAdmin") is True,
-            # Only the token's own workspace, and only while the membership still exists.
-            workspace_id=workspace_id if workspace_id == claims.get("wid") else None,
-            role=account.get("role") if workspace_id == claims.get("wid") else None,
-            permissions=account.get("permissions") if workspace_id == claims.get("wid") else None,
-            vote_rules=_vote_rules(account.get("voteRules")) if workspace_id == claims.get("wid") else None,
+            workspace_id=workspace_id if same_workspace else None,
+            role=account.get("role") if same_workspace else None,
+            permissions=account.get("permissions") if same_workspace else None,
+            vote_rules=_vote_rules(account.get("voteRules")) if same_workspace else None,
         )
         return principal, claims
 
