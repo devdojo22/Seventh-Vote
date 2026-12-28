@@ -1,0 +1,20 @@
+name: seventh-vote-staging
+
+services:
+  db:
+    mem_limit: 512m
+
+  auth:
+    image: seventh-vote-staging-auth-prod
+    mem_limit: 384m
+
+  api:
+    image: seventh-vote-staging-api
+    mem_limit: 1536m
+
+  gateway:
+    image: seventh-vote-staging-gateway
+    mem_limit: 64m
+    # CloudPanel's staging site forwards here.
+    ports: !override
+      - "127.0.0.1:8081:80"
