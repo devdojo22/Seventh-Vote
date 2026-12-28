@@ -2,7 +2,8 @@ import type { User } from '@prisma/client';
 import { describeDeliveryError, type EmailSender } from '../../infrastructure/email/email-sender.js';
 import { HttpError } from '../../shared/errors/http-error.js';
 import { randomToken, sha256 } from '../../shared/utils/hashing.js';
-import type { AuditService, RequestContext } from '../audit/audit.service.js';
+import type { RequestContext } from '../../shared/http/request-context.js';
+import type { AuditService } from '../audit/audit.service.js';
 import { loginAttemptKeys, type LoginAttemptRepository } from '../authentication/login-attempt.repository.js';
 import type { PasswordHasher } from '../authentication/password-hasher.js';
 import type { IssuedSession, SessionService } from '../sessions/session.service.js';
@@ -16,7 +17,7 @@ const TOKEN_TTL_MS = TOKEN_TTL_MINUTES * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 const MAX_EMAILS_PER_WINDOW = 3;
 
-const INVALID_RESET_LINK ='This password reset link is invalid or has expired. Request a new one.';
+const INVALID_RESET_LINK = 'This password reset link is invalid or has expired. Request a new one.';
 
 const CURRENT_PASSWORD_INCORRECT = 'Current password is incorrect';
 const SESSION_REQUIRED = 'Your session has ended. Sign in again to change your password.';
@@ -34,9 +35,14 @@ export interface PasswordResetServiceDependencies {
   now: () => Date;
 }
 
-
 export class PasswordResetService {
   constructor(private readonly deps: PasswordResetServiceDependencies) {}
+
+  requestResetInBackground(email: string, context: RequestContext): void {
+    this.requestReset(email, context).catch((error: unknown) => {
+      context.log.error({ err: error }, 'password reset request failed');
+    });
+  }
 
   async requestReset(email: string, context: RequestContext): Promise<void> {
     const user = await this.deps.users.findByEmail(email);
@@ -80,7 +86,6 @@ export class PasswordResetService {
         }),
       );
     } catch (error) {
-      // The token never left the server, so the stored hash is unusable; it simply expires.
       context.log.error(
         { userId: user.id, delivery: describeDeliveryError(error) },
         'password reset email could not be sent',
@@ -118,8 +123,6 @@ export class PasswordResetService {
 
     const user = await this.deps.users.findById(record.userId);
     if (!user) return;
-    // The owner proved control of the mailbox: lift the account's sign-in throttle. Every address's own counter was
-    // already left behind: the reset moved the security version they are keyed on (loginAttemptKeys).
     await this.deps.loginAttempts.clear(loginAttemptKeys(user.email, context.ip, user.securityVersion).account);
     void this.notifyPasswordChanged(user.id, user.email, now, context);
   }
@@ -132,7 +135,7 @@ export class PasswordResetService {
     refreshToken: string | undefined,
     context: RequestContext,
   ): Promise<IssuedSession> {
-    if (refreshToken === undefined || !(await this.deps.sessions.isLive(refreshToken, user.id))) {
+    if (refreshToken === undefined || !(await this.deps.sessions.isRefreshTokenLive(refreshToken, user.id))) {
       throw new HttpError(401, SESSION_REQUIRED);
     }
 

@@ -2,8 +2,8 @@ import { createHmac, randomInt, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { OtpPurpose } from '@prisma/client';
 import { describeDeliveryError, isDefinitelyUndelivered, type EmailSender } from '../../infrastructure/email/email-sender.js';
 import { HttpError } from '../../shared/errors/http-error.js';
-import type { RequestContext } from '../audit/audit.service.js';
-import type { EmailOtpChallengeRepository } from './email-otp.repository.js';
+import type { RequestContext } from '../../shared/http/request-context.js';
+import type { EmailOtpChallengeRepository, RecentChallenges } from './email-otp.repository.js';
 import { verificationEmail } from './verification-email.js';
 
 export const OTP_LENGTH = 8;
@@ -37,6 +37,20 @@ export interface OtpCheck {
   challengeId: string;
   purpose: OtpPurpose;
   code: string;
+}
+
+function assertMaySend(recent: RecentChallenges, now: Date, enforceCooldown: boolean): void {
+  if (recent.replacedIsLive === false) throw new HttpError(401, SIGN_IN_ENDED);
+  if (enforceCooldown && recent.latestCreatedAt !== null) {
+    const waitMs = recent.latestCreatedAt.getTime() + OTP_RESEND_COOLDOWN_SECONDS * 1000 - now.getTime();
+    if (waitMs > 0) {
+      throw new HttpError(429, 'Please wait before requesting another code', {
+        code: 'resend_cooldown',
+        details: { retryAfterSeconds: Math.ceil(waitMs / 1000) },
+      });
+    }
+  }
+  if (recent.count >= OTP_MAX_SENDS_PER_WINDOW) throw new OtpSendCapError('Send cap reached');
 }
 
 export interface EmailOtpServiceDependencies {
@@ -73,17 +87,7 @@ export class EmailOtpService {
       challenge,
       new Date(now.getTime() - OTP_SEND_WINDOW_MS),
       (recent) => {
-        if (recent.replacedIsLive === false) throw new HttpError(401, SIGN_IN_ENDED);
-        if (enforceCooldown && recent.latestCreatedAt !== null) {
-          const waitMs = recent.latestCreatedAt.getTime() + OTP_RESEND_COOLDOWN_SECONDS * 1000 - now.getTime();
-          if (waitMs > 0) {
-            throw new HttpError(429, 'Please wait before requesting another code', {
-              code: 'resend_cooldown',
-              details: { retryAfterSeconds: Math.ceil(waitMs / 1000) },
-            });
-          }
-        }
-        if (recent.count >= OTP_MAX_SENDS_PER_WINDOW) throw new OtpSendCapError('Send cap reached');
+        assertMaySend(recent, now, enforceCooldown);
       },
       replaces,
     );
@@ -98,28 +102,38 @@ export class EmailOtpService {
         }),
       );
     } catch (error) {
-
-      const undelivered = isDefinitelyUndelivered(error);
-      try {
-        if (undelivered) await this.deps.challenges.markUndelivered(id, now);
-        else await this.deps.challenges.revoke(id, now);
-      } catch (revokeError) {
-        context.log.error({ err: revokeError, challengeId: id }, 'unsent code could not be revoked');
-      }
-      context.log.error(
-        {
-          userId: recipient.id,
-          purpose,
-          delivery: describeDeliveryError(error),
-          quotaRefunded: undelivered,
-        },
-        'verification email could not be sent',
-      );
+      await this.discardUnsentCode(id, recipient, purpose, error, now, context);
       throw new OtpDeliveryError('Verification email was not accepted for delivery');
     }
 
     await this.deps.challenges.revokeOlder(challenge, now);
     return id;
+  }
+
+  private async discardUnsentCode(
+    id: string,
+    recipient: OtpRecipient,
+    purpose: OtpPurpose,
+    error: unknown,
+    now: Date,
+    context: RequestContext,
+  ): Promise<void> {
+    const undelivered = isDefinitelyUndelivered(error);
+    try {
+      if (undelivered) await this.deps.challenges.markUndelivered(id, now);
+      else await this.deps.challenges.revoke(id, now);
+    } catch (revokeError) {
+      context.log.error({ err: revokeError, challengeId: id }, 'unsent code could not be revoked');
+    }
+    context.log.error(
+      {
+        userId: recipient.id,
+        purpose,
+        delivery: describeDeliveryError(error),
+        quotaRefunded: undelivered,
+      },
+      'verification email could not be sent',
+    );
   }
 
   async findLatestLive(userId: string, purpose: OtpPurpose): Promise<string | null> {

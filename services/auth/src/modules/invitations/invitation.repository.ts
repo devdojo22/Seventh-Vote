@@ -14,7 +14,7 @@ import {
   assertSeatCanBeReserved,
 } from '../workspaces/affiliate-seats.js';
 import { grantMembership, type PrincipalChange } from '../workspaces/membership.repository.js';
-import { lockWorkspace } from '../workspaces/workspace.repository.js';
+import { lockWorkspace } from '../workspaces/workspace-locks.js';
 
 export type InvitationWithWorkspace = Invitation & { workspace: Workspace };
 
@@ -137,7 +137,6 @@ async function grant(
   return { status: 'accepted', userId, workspaceId, role, change };
 }
 
-/** An acceptance that ran out of seats was rolled back whole (the invitation is not consumed); report it. */
 async function withinSeatLimit(acceptance: Promise<AcceptResult>): Promise<AcceptResult> {
   try {
     return await acceptance;

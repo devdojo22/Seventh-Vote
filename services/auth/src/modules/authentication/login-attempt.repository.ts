@@ -2,14 +2,6 @@ import type { PrismaClient } from '@prisma/client';
 import { z } from 'zod';
 import { sha256 } from '../../shared/utils/hashing.js';
 
-/**
- * The two sign-in counters for one email. `fromClient` (this email from this client address) carries the tight limit,
- * so someone guessing elsewhere can't lock the owner out; `account` (this email from anywhere) carries a much higher
- * one, which still stops guessing spread over many addresses.
- * `fromClient` also carries the account's security version (null: no such account). A password reset or change moves
- * it, so every address's counter starts again at once, the one the owner was locked out on included, without having
- * to know which addresses those were.
- */
 export interface LoginAttemptKeys {
   fromClient: string;
   account: string;
@@ -27,10 +19,9 @@ export interface AttemptWindow {
   windowStartedAt: Date;
 }
 
-
 export interface LoginAttemptRepository {
   hit(keyHash: string, now: Date, windowMs: number): Promise<AttemptWindow>;
-  count(keyHash: string, now: Date, windowMs: number): Promise<number>;
+  hitAndCount(keyHash: string, now: Date, windowMs: number): Promise<number>;
   undo(keyHash: string): Promise<void>;
   clear(keyHash: string): Promise<void>;
 }
@@ -57,7 +48,7 @@ export class PrismaLoginAttemptRepository implements LoginAttemptRepository {
     return { attempts: row.attempts, windowStartedAt: row.window_started_at };
   }
 
-  async count(keyHash: string, now: Date, windowMs: number): Promise<number> {
+  async hitAndCount(keyHash: string, now: Date, windowMs: number): Promise<number> {
     return (await this.hit(keyHash, now, windowMs)).attempts;
   }
 

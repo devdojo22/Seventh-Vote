@@ -5,12 +5,8 @@ import type { AccessTokenClaims } from '../tokens/token.types.js';
 import type { MembershipRepository, MembershipWithWorkspace } from '../workspaces/membership.repository.js';
 import { voteRulesOf } from '../workspaces/vote-rules.js';
 import { permissionsFor } from '../workspaces/workspace-permissions.js';
+import { displayName } from './user-display.js';
 import type { UserRepository } from './user.repository.js';
-
-export function displayName(user: Pick<User, 'firstName' | 'lastName' | 'name'>): string | null {
-  const parts = [user.firstName, user.lastName].filter((part): part is string => Boolean(part));
-  return parts.length > 0 ? parts.join(' ') : user.name;
-}
 
 function accessIn(user: User, active: MembershipWithWorkspace | null): AccessResponse {
   return {

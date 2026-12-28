@@ -39,9 +39,6 @@ export const updateMemberSchema = z
     message: 'Send canEditDossiers or canApproveDossiers',
   });
 
-export type UpdateMemberInput = z.infer<typeof updateMemberSchema>;
-
-
 export const voteThresholdSchema = z.union([
   z.object({ type: z.literal('count'), needed: z.number().int().min(1).max(1000) }).strict(),
   z
@@ -115,7 +112,6 @@ const httpsUrlSchema = z
   .url('Enter a full link')
   .refine((value) => value.startsWith('https://'), 'Use an https:// link');
 
-/** Every field is required in the body; an empty string means "not set". */
 export const councilProfileSchema = z
   .object({
     termLabel: singleLine(40),
@@ -155,10 +151,8 @@ export const councilProfileSchema = z
   })
   .strict();
 
-/** null clears the profile. */
 export const updateCouncilProfileSchema = z.object({ councilProfile: councilProfileSchema.nullable() }).strict();
 
-/** null: unlimited. */
 export const updateSeatLimitSchema = z
   .object({
     seatLimit: z
@@ -177,4 +171,3 @@ export type DesignatePrincipalInput = z.infer<typeof designatePrincipalSchema>;
 export type InviteAffiliateInput = z.infer<typeof inviteAffiliateSchema>;
 export type VoteRulesInput = z.infer<typeof voteRulesSchema>;
 export type UpdateSeatLimitInput = z.infer<typeof updateSeatLimitSchema>;
-export type CouncilProfileUpdateInput = z.infer<typeof updateCouncilProfileSchema>;

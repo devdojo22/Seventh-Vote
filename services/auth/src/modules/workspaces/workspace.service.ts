@@ -13,11 +13,11 @@ import type {
   WorkspaceResponse,
   WorkspaceSettingsResponse,
 } from '../../shared/types/api.types.js';
-import type { RequestContext } from '../audit/audit.service.js';
+import type { RequestContext } from '../../shared/http/request-context.js';
 import type { AuditActor, AuditMeta } from '../audit/audit.types.js';
 import type { InvitationService } from '../invitations/invitation.service.js';
 import type { UserRepository } from '../users/user.repository.js';
-import { displayName } from '../users/user.service.js';
+import { displayName } from '../users/user-display.js';
 import { toAffiliateSeats } from './affiliate-seats.js';
 import { councilProfileAuditMeta, councilProfileOf, toCouncilProfileColumn } from './council-profile.js';
 import type {
@@ -41,9 +41,9 @@ import type {
   UpdateSeatLimitInput,
   VoteRulesInput,
 } from './workspace.validation.js';
-import { WorkspaceArchived, type LifecycleResult, type WorkspaceRepository } from './workspace.repository.js';
+import { WorkspaceArchived } from './workspace-locks.js';
+import type { LifecycleResult, WorkspaceRepository } from './workspace.repository.js';
 
-/** A write that found the workspace archived after the access check passed: the same 409 that check gives. */
 async function inActiveWorkspace<T>(write: Promise<T>): Promise<T> {
   try {
     return await write;
@@ -110,7 +110,6 @@ function toWorkspaceResponse(workspace: Workspace): WorkspaceResponse {
   };
 }
 
-
 export class WorkspaceService {
   constructor(private readonly deps: WorkspaceServiceDependencies) {}
 
@@ -152,7 +151,6 @@ export class WorkspaceService {
     return toAffiliateSeats(result.usage);
   }
 
-
   async designatePrincipal(
     actorId: string,
     workspaceId: string,
@@ -165,32 +163,7 @@ export class WorkspaceService {
     const membership = user ? await this.deps.memberships.find(user.id, workspaceId) : null;
 
     if (user && membership) {
-      let result: TransferResult;
-      try {
-        result = await this.deps.memberships.transferPrincipal(
-          user.id,
-          workspaceId,
-          previousPrincipal,
-          this.deps.now(),
-          actorOf(actorId, context),
-        );
-      } catch (error) {
-        if (isUniqueConstraintViolation(error)) throw new HttpError(409, 'The Principal changed meanwhile. Try again.');
-        throw error;
-      }
-      switch (result.status) {
-        case 'workspace-unavailable':
-          throw new HttpError(409, 'The workspace was archived or deleted meanwhile.');
-        case 'not-member':
-          throw new HttpError(409, 'This person left the workspace meanwhile. Try again.');
-        case 'already-principal':
-          throw new HttpError(409, 'This user is already the Principal');
-        case 'transferred':
-          break;
-      }
-      const principal = await this.deps.memberships.findWithUser(user.id, workspaceId);
-      if (!principal) throw new HttpError(409, 'The membership changed meanwhile. Try again.');
-      return { status: 'transferred', principal: toMemberResponse(principal) };
+      return this.transferPrincipalTo(user.id, workspaceId, previousPrincipal, actorId, context);
     }
 
     const invitation = await this.deps.invitations.invite(
@@ -206,6 +179,41 @@ export class WorkspaceService {
       context,
     );
     return { status: 'invited', invitation };
+  }
+
+  private async transferPrincipalTo(
+    userId: string,
+    workspaceId: string,
+    previousPrincipal: DesignatePrincipalInput['previousPrincipal'],
+    actorId: string,
+    context: RequestContext,
+  ): Promise<DesignatePrincipalResponse> {
+    let result: TransferResult;
+    try {
+      result = await this.deps.memberships.transferPrincipal(
+        userId,
+        workspaceId,
+        previousPrincipal,
+        this.deps.now(),
+        actorOf(actorId, context),
+      );
+    } catch (error) {
+      if (isUniqueConstraintViolation(error)) throw new HttpError(409, 'The Principal changed meanwhile. Try again.');
+      throw error;
+    }
+    switch (result.status) {
+      case 'workspace-unavailable':
+        throw new HttpError(409, 'The workspace was archived or deleted meanwhile.');
+      case 'not-member':
+        throw new HttpError(409, 'This person left the workspace meanwhile. Try again.');
+      case 'already-principal':
+        throw new HttpError(409, 'This user is already the Principal');
+      case 'transferred':
+        break;
+    }
+    const principal = await this.deps.memberships.findWithUser(userId, workspaceId);
+    if (!principal) throw new HttpError(409, 'The membership changed meanwhile. Try again.');
+    return { status: 'transferred', principal: toMemberResponse(principal) };
   }
 
   async archive(actorId: string, workspaceId: string, context: RequestContext): Promise<void> {
@@ -346,7 +354,6 @@ export class WorkspaceService {
     return toSettingsResponse(workspace, true);
   }
 
-  /** null clears the profile. */
   async updateCouncilProfile(
     actorId: string,
     workspaceId: string,

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { Role, type User, type Workspace } from '@prisma/client';
 import { pino } from 'pino';
-import type { RequestContext } from '../audit/audit.service.js';
+import type { RequestContext } from '../../shared/http/request-context.js';
 import { HttpError } from '../../shared/errors/http-error.js';
 import {
   addMember,
@@ -17,11 +17,6 @@ import {
   type TestHarness,
 } from '../../testing/integration.js';
 
-/**
- * The Affiliate seat limit: set per workspace by a Super Admin, and enforced wherever an Affiliate seat is taken
- * (sending an invitation, accepting one, keeping a previous Principal as an Affiliate). Acceptance goes through
- * the service rather than HTTP, so repeated runs don't use up the per-IP invitation rate limit.
- */
 void describe('Affiliate seat limit (database)', { skip: skipWithoutDatabase }, () => {
   let harness: TestHarness;
   let superAdminToken: string;
@@ -56,7 +51,6 @@ void describe('Affiliate seat limit (database)', { skip: skipWithoutDatabase }, 
     return callApi(harness, 'POST', `/auth/workspaces/${workspace.id}/invitations`, principalToken, { email });
   }
 
-  /** A JSON object body, as plain fields. */
   async function fieldsOf(value: unknown): Promise<Record<string, unknown>> {
     const body: unknown = value instanceof Response ? await value.json() : value;
     assert.ok(typeof body === 'object' && body !== null && !Array.isArray(body), 'expected a JSON object');
@@ -116,7 +110,6 @@ void describe('Affiliate seat limit (database)', { skip: skipWithoutDatabase }, 
       [second.workspace.id, 3],
     ]));
 
-    // Filling the first workspace's only seat leaves the second workspace's seats alone.
     assert.equal((await inviteAffiliate(first.workspace, first.principalToken, newEmail())).status, 201);
     assert.equal((await inviteAffiliate(first.workspace, first.principalToken, newEmail())).status, 409);
     for (let i = 0; i < 3; i += 1) {
@@ -288,7 +281,6 @@ void describe('Affiliate seat limit (database)', { skip: skipWithoutDatabase }, 
     assert.equal(await codeOf(kept), 'affiliate_seat_limit_reached');
     assert.equal((await designate(newEmail(), 'REMOVE')).status, 202);
 
-    // A seat that was free when the invitation went out has to be free again when it is accepted.
     assert.equal((await setSeatLimit(workspace, 1)).status, 200);
     const email = newEmail();
     assert.equal((await designate(email, 'KEEP_AS_AFFILIATE')).status, 202);

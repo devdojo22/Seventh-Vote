@@ -6,6 +6,8 @@ import {
   ACCOUNT_CREDENTIAL_FAILURE_LIMIT,
   ACCOUNT_CREDENTIAL_WINDOW_MS,
   ACCOUNT_LOGIN_FAILURE_LIMIT,
+} from '../../config/rate-limits.js';
+import {
   LOGIN_REQUESTS_NAMESPACE,
   LOGIN_REQUESTS_PER_IP_LIMIT,
   rateLimitKeyHash,
@@ -36,11 +38,6 @@ interface Reply {
   refresh: string | undefined;
 }
 
-/**
- * Sign-in throttling and logout over HTTP, from chosen client addresses: someone guessing a password can't lock its
- * owner out, every sign-in (successful ones too) is capped per address, and logging out with an older cookie of a
- * session still ends the whole session.
- */
 void describe('sign-in throttling and logout', { skip: skipWithoutDatabase }, () => {
   let harness: TestHarness;
   let passwordHash: string;
@@ -111,7 +108,6 @@ void describe('sign-in throttling and logout', { skip: skipWithoutDatabase }, ()
     return token;
   }
 
-  /** Counts `times` failed sign-ins for `email` from all addresses together, as if they came from many. */
   async function failFromAnywhere(email: string, times: number): Promise<void> {
     for (let attempt = 0; attempt < times; attempt += 1) {
       await attempts.hit(sha256(email), new Date(), ACCOUNT_CREDENTIAL_WINDOW_MS);
@@ -150,13 +146,11 @@ void describe('sign-in throttling and logout', { skip: skipWithoutDatabase }, ()
     await failFromAnywhere(victim.email, ACCOUNT_LOGIN_FAILURE_LIMIT - 1);
     assert.equal((await login(victim.email, PASSWORD, randomClientIp())).status, 200, 'just under the cap');
 
-    // The owner's success took back only its own count: the guesses before it still count, so one more reaches the cap.
     await failFromAnywhere(victim.email, 1);
     assert.equal((await login(victim.email, PASSWORD, randomClientIp())).status, 429, 'over the cap, from anywhere');
     const throttled = await harness.prisma.auditLog.count({ where: { action: 'auth.login_throttled' } });
     assert.ok(throttled > 0);
 
-    // Resetting the password proves the mailbox and lifts the account's throttle.
     const from = randomClientIp();
     const context = { ip: from, log: pino({ level: 'silent' }) };
     await harness.services.passwordReset.requestReset(victim.email, context);
@@ -167,7 +161,6 @@ void describe('sign-in throttling and logout', { skip: skipWithoutDatabase }, ()
   void test('every sign-in counts toward the per-address cap, successful ones too', async () => {
     const user = await userWithPassword();
     const from = randomClientIp();
-    // Fill the address's counter to two below the cap, then sign in successfully twice: the cap is then reached.
     for (let request = 0; request < LOGIN_REQUESTS_PER_IP_LIMIT - 2; request += 1) {
       await attempts.hit(rateLimitKeyHash(LOGIN_REQUESTS_NAMESPACE, from), new Date(), FIFTEEN_MINUTES_MS);
     }
@@ -188,7 +181,6 @@ void describe('sign-in throttling and logout', { skip: skipWithoutDatabase }, ()
     const phone = { ip: randomClientIp(), log: pino({ level: 'silent' }) };
     await harness.services.passwordReset.requestReset(user.email, phone);
     await harness.services.passwordReset.resetPassword(lastResetTokenSentTo(user.email), NEW_PASSWORD, phone);
-    // The laptop's address-wide failure limit (all emails, 15 minutes) is a separate limiter a reset doesn't lift.
     await attempts.clear(rateLimitKeyHash('login', laptop));
     const after = await login(user.email, NEW_PASSWORD, laptop);
     assert.equal(after.status, 200, `the laptop signs in after the reset: ${JSON.stringify(after.body)}`);
@@ -205,10 +197,6 @@ void describe('sign-in throttling and logout', { skip: skipWithoutDatabase }, ()
     assert.equal(account.attempts, ACCOUNT_CREDENTIAL_FAILURE_LIMIT, 'only the requests the address was allowed');
   });
 
-  /**
-   * Signs `user` in on a phone and from `from`, then moves the second session on (a refresh, then a workspace switch)
-   * while its first cookie is left behind, rotated `rotatedAgoMs` ago, and logs out with that cookie.
-   */
   async function logOutWithRotatedCookie(user: User, rotatedAgoMs: number) {
     const phone = await signInFrom(user, randomClientIp());
     const before = await harness.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
@@ -219,7 +207,6 @@ void describe('sign-in throttling and logout', { skip: skipWithoutDatabase }, ()
     const from = randomClientIp();
     const signedIn = await signInFrom(user, from);
 
-    // The session moves on (a refresh, then a switch to the other workspace) while an older cookie is left behind.
     const refreshed = await send('/auth/refresh', from, { cookie: signedIn.refresh });
     assert.equal(refreshed.status, 200);
     const current = await harness.prisma.refreshToken.findFirstOrThrow({

@@ -7,8 +7,16 @@ import {
   type VoteProcedure,
   type VoteRules,
 } from '../../shared/types/api.types.js';
-import type { VoteRulesUpdate } from './workspace.repository.js';
 import { actionVoteRuleSchema, type VoteRulesInput } from './workspace.validation.js';
+
+export interface VoteRulesUpdate {
+  voteBodySize: number;
+  voteMajorityThreshold: number;
+  voteQuorum: number;
+  voteActions: Prisma.InputJsonValue;
+  voteRecusal: string;
+  voteTieBreak: string;
+}
 
 export type VoteColumns = Pick<
   Workspace,
@@ -17,7 +25,6 @@ export type VoteColumns = Pick<
 
 const storedRecusalSchema = z.enum(RECUSAL_MODES).catch('excluded');
 const storedTieBreakSchema = z.enum(TIE_BREAKS).catch('fails');
-
 
 export function voteProcedureOf(workspace: VoteColumns): VoteProcedure {
   const stored: unknown[] = Array.isArray(workspace.voteActions) ? workspace.voteActions : [];

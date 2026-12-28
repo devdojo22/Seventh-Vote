@@ -1,26 +1,20 @@
 import type { RequestHandler } from 'express';
 import { rateLimit, type IncrementResponse, type Options, type Store } from 'express-rate-limit';
+import {
+  ACCOUNT_CREDENTIAL_FAILURE_LIMIT,
+  ACCOUNT_CREDENTIAL_WINDOW_MS,
+  TOO_MANY_REQUESTS_MESSAGE,
+} from '../../config/rate-limits.js';
 import type { LoginAttemptRepository } from '../../modules/authentication/login-attempt.repository.js';
 import type { ErrorResponse } from '../types/api.types.js';
 import { sha256 } from '../utils/hashing.js';
 
 const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
-const THIRTY_MINUTES_MS = 30 * 60 * 1000;
-export const TOO_MANY_REQUESTS_MESSAGE = 'Too many requests, please try again later.';
 const TOO_MANY_REQUESTS: ErrorResponse = { error: TOO_MANY_REQUESTS_MESSAGE };
 
-export const ACCOUNT_CREDENTIAL_FAILURE_LIMIT = 10;
-export const ACCOUNT_CREDENTIAL_WINDOW_MS = THIRTY_MINUTES_MS;
-/**
- * Sign-in attempts for one email from all client addresses together. Far above the per-address limit, so locking an
- * owner out takes many addresses, while guessing spread across them is still capped.
- */
-export const ACCOUNT_LOGIN_FAILURE_LIMIT = 100;
-/** Every sign-in request from one client address, successful or not, per 15 minutes. */
 export const LOGIN_REQUESTS_PER_IP_LIMIT = 30;
 export const LOGIN_REQUESTS_NAMESPACE = 'login-all';
 
-/** The cleanup job sweeps counters older than this, so no limiter may use a longer window. */
 const LONGEST_WINDOW_MS = ACCOUNT_CREDENTIAL_WINDOW_MS;
 
 export interface RateLimiters {
@@ -37,14 +31,8 @@ export interface RateLimiters {
   credentialFailuresByAccount: RequestHandler;
 }
 
-/**
- * express-rate-limit store backed by the shared `login_attempts` counters, so limits hold across
- * restarts and every auth instance. Keys are namespaced per limiter and hashed (no raw IP or user id stored).
- */
 class DatabaseRateLimitStore implements Store {
   private windowMs = FIFTEEN_MINUTES_MS;
-  /** Tells this limiter's counts apart from another's in express-rate-limit's double-count check, which otherwise
-   * sees only the class name: two limiters on one route (login) would read as one key counted twice. */
   readonly prefix: string;
 
   constructor(
@@ -79,7 +67,6 @@ class DatabaseRateLimitStore implements Store {
   }
 }
 
-/** The stored counter key for one limiter (`namespace`) and one client key, such as an IP address. */
 export function rateLimitKeyHash(namespace: string, key: string): string {
   return sha256(`rate-limit\n${namespace}\n${key}`);
 }
@@ -97,8 +84,6 @@ export function createRateLimiters(counters: LoginAttemptRepository): RateLimite
     });
 
   return {
-    // Every sign-in costs a bcrypt hash on the event loop, successful ones too: cap them all, or anyone with a
-    // working password could keep the CPU busy for everybody. Far above what a person signing in ever needs.
     loginByIp: perIp(LOGIN_REQUESTS_NAMESPACE, LOGIN_REQUESTS_PER_IP_LIMIT, { failuresOnly: false }),
     loginFailuresByIp: perIp('login', 10, { failuresOnly: true }),
     mfaVerifyFailuresByIp: perIp('mfa-verify', 10, { failuresOnly: true }),

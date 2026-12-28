@@ -1,13 +1,14 @@
 import { OtpPurpose, type User } from '@prisma/client';
-import { HttpError } from '../../shared/errors/http-error.js';
 import {
   ACCOUNT_CREDENTIAL_FAILURE_LIMIT,
   ACCOUNT_CREDENTIAL_WINDOW_MS,
   ACCOUNT_LOGIN_FAILURE_LIMIT,
   TOO_MANY_REQUESTS_MESSAGE,
-} from '../../shared/middleware/rate-limit.js';
+} from '../../config/rate-limits.js';
+import { HttpError } from '../../shared/errors/http-error.js';
 import type { ErrorCode, MfaChallengeResponse } from '../../shared/types/api.types.js';
-import type { AuditService, RequestContext } from '../audit/audit.service.js';
+import type { RequestContext } from '../../shared/http/request-context.js';
+import type { AuditService } from '../audit/audit.service.js';
 import {
   OTP_RESEND_COOLDOWN_SECONDS,
   OTP_TTL_SECONDS,
@@ -21,7 +22,7 @@ import type { IssuedSession, SessionService } from '../sessions/session.service.
 import type { TokenService } from '../tokens/token.service.js';
 import type { MfaTokenClaims } from '../tokens/token.types.js';
 import type { UserRepository } from '../users/user.repository.js';
-import type { LoginInput } from './authentication.types.js';
+import type { LoginInput } from './authentication.validation.js';
 import { loginAttemptKeys, type LoginAttemptRepository } from './login-attempt.repository.js';
 import type { PasswordHasher } from './password-hasher.js';
 
@@ -52,22 +53,16 @@ export interface AuthenticationServiceDependencies {
   now: () => Date;
 }
 
-
 export class AuthenticationService {
   constructor(private readonly deps: AuthenticationServiceDependencies) {}
 
-
   async login({ email, password, remember }: LoginInput, context: RequestContext): Promise<MfaChallengeResponse> {
-    // Counted before the password is checked, so guesses are throttled even while they keep failing. The tight limit
-    // is per client address: failures from elsewhere can't lock the owner out of their own account.
     const user = await this.deps.users.findByEmail(email);
     const keys = loginAttemptKeys(email, context.ip, user?.securityVersion ?? null);
     const now = this.deps.now();
-    const fromClient = await this.deps.loginAttempts.count(keys.fromClient, now, ACCOUNT_CREDENTIAL_WINDOW_MS);
-    // A client already over its own limit is turned away before the account counter: its requests must not also
-    // count toward the cap that turns the owner away everywhere.
+    const fromClient = await this.deps.loginAttempts.hitAndCount(keys.fromClient, now, ACCOUNT_CREDENTIAL_WINDOW_MS);
     if (fromClient > ACCOUNT_CREDENTIAL_FAILURE_LIMIT) return this.throttled(email, context);
-    const fromAnywhere = await this.deps.loginAttempts.count(keys.account, now, ACCOUNT_CREDENTIAL_WINDOW_MS);
+    const fromAnywhere = await this.deps.loginAttempts.hitAndCount(keys.account, now, ACCOUNT_CREDENTIAL_WINDOW_MS);
     if (fromAnywhere > ACCOUNT_LOGIN_FAILURE_LIMIT) return this.throttled(email, context);
     const passwordMatches = await this.deps.passwords.verify(password, user?.passwordHash);
     if (!user || !passwordMatches) {
@@ -79,8 +74,6 @@ export class AuthenticationService {
       throw new HttpError(401, 'Invalid email or password');
     }
     await this.deps.loginAttempts.clear(keys.fromClient);
-    // Only this sign-in's own count: the owner signing in must not wipe guesses made from other addresses, or the
-    // account cap would restart every time they do. A password reset (proof of the mailbox) clears it.
     await this.deps.loginAttempts.undo(keys.account);
 
     const challengeId =
@@ -132,13 +125,10 @@ export class AuthenticationService {
       throw new HttpError(status, message, { code });
     }
 
-    // The session, the first-time email verification and their audit entries are stored together.
     return this.deps.sessions.signIn(
       user.id,
       user.memberships[0] ?? null,
-      claims.rem,
-      claims.sv,
-      user.emailVerifiedAt === null,
+      { persistent: claims.rem, securityVersion: claims.sv, verifyEmail: user.emailVerifiedAt === null },
       context,
     );
   }
@@ -168,7 +158,6 @@ export class AuthenticationService {
       throw new HttpError(503, DELIVERY_FAILED);
     }
   }
-
 
   private async assertSignInCurrent(user: User, claims: MfaTokenClaims, context: RequestContext): Promise<void> {
     if (claims.sv === user.securityVersion) return;

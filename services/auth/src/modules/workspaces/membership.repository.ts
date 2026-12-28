@@ -10,7 +10,7 @@ import {
 import { insertAuditEntry } from '../audit/audit.repository.js';
 import type { AuditActor } from '../audit/audit.types.js';
 import { assertSeatCanBeOccupied } from './affiliate-seats.js';
-import { lockActiveWorkspace, lockWorkspace } from './workspace.repository.js';
+import { lockActiveWorkspace, lockWorkspace } from './workspace-locks.js';
 
 export type MembershipScope = Pick<Membership, 'workspaceId' | 'role'>;
 
@@ -55,11 +55,6 @@ async function revokeWorkspaceSessions(
   });
 }
 
-/**
- * Withdraws the user's pending affiliate invitations to this workspace. Each one was written for the membership the
- * user had (or lacked) when it was sent; once that changes (joined, promoted, removed), accepting a leftover link
- * must not bring someone back or restore rights taken away since. Returns how many were withdrawn.
- */
 async function withdrawPendingAffiliateInvitations(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -81,7 +76,6 @@ export async function grantMembership(tx: Prisma.TransactionClient, grant: Grant
   await withdrawPendingAffiliateInvitations(tx, userId, workspaceId, now);
   if (role === Role.AFFILIATE) {
     await assertSeatCanBeOccupied(tx, workspaceId, existing ? 0 : 1);
-    // An existing member keeps the rights the Principal last set: an invitation only grants rights to a newcomer.
     await tx.membership.upsert({
       where: { userId_workspaceId: { userId, workspaceId } },
       update: {},

@@ -62,3 +62,5 @@ export const changePasswordSchema = z
     message: 'Choose a password you have not used for this account',
     path: ['newPassword'],
   });
+
+export type LoginInput = z.infer<typeof loginSchema>;

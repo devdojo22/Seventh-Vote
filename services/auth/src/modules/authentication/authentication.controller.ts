@@ -52,9 +52,7 @@ export function createAuthenticationController(
       const { email } = parseBody(forgotPasswordSchema, req.body);
       const context = requestContext(req);
       res.status(202).json(RESET_REQUESTED);
-      passwordReset.requestReset(email, context).catch((error: unknown) => {
-        context.log.error({ err: error }, 'password reset request failed');
-      });
+      passwordReset.requestResetInBackground(email, context);
     },
 
     resetPassword: async (req: Request, res: Response) => {

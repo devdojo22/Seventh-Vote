@@ -9,12 +9,6 @@ import { createPrismaClient } from './infrastructure/database/prisma.client.js';
 import type { LoginAttemptRepository } from './modules/authentication/login-attempt.repository.js';
 import { LOGIN_REQUESTS_NAMESPACE, rateLimitKeyHash } from './shared/middleware/rate-limit.js';
 
-/**
- * Which client address the sign-in rate limit counts against, for TRUST_PROXY_HOPS. Production has two proxies
- * (CloudPanel's nginx, then the gateway), each adding the address it got the request from to X-Forwarded-For.
- * No database: the rate-limit counters are recorded in memory, and the sign-in itself stops at validation.
- */
-
 const UNUSED_DATABASE = 'postgresql://unused:unused@127.0.0.1:1/unused?schema=auth';
 const BASE_ENV = {
   NODE_ENV: 'test',
@@ -30,10 +24,8 @@ const BASE_ENV = {
 const CLIENT = '203.0.113.7';
 const OTHER_CLIENT = '198.51.100.9';
 const FORGED = '6.6.6.6';
-// The address the gateway sees CloudPanel's requests come from (the Docker network's host side).
 const DOCKER_HOST = '172.18.0.1';
 
-/** Runs `body` against an app with this TRUST_PROXY_HOPS; `signIn` returns the address the limit counted. */
 async function withApp(
   hops: string | undefined,
   body: (signIn: (forwardedFor: string) => Promise<string>) => Promise<void>,
@@ -44,7 +36,7 @@ async function withApp(
       counted.push(keyHash);
       return Promise.resolve({ attempts: 1, windowStartedAt: new Date() });
     },
-    count: () => Promise.resolve(0),
+    hitAndCount: () => Promise.resolve(0),
     undo: () => Promise.resolve(),
     clear: () => Promise.resolve(),
   };

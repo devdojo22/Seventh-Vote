@@ -3,7 +3,7 @@ import { after, before, describe, test } from 'node:test';
 import { Role, type User } from '@prisma/client';
 import { pino } from 'pino';
 import { HttpError } from '../../shared/errors/http-error.js';
-import type { RequestContext } from '../audit/audit.service.js';
+import type { RequestContext } from '../../shared/http/request-context.js';
 import type { AuditAction } from '../audit/audit.types.js';
 import { OTP_LENGTH } from '../mfa/email-otp.service.js';
 import {
@@ -54,7 +54,6 @@ void describe('account events store their audit entry with the action', { skip: 
     return harness.prisma.refreshToken.findMany({ where: { userId, revokedAt: null } });
   }
 
-  /** A signed-in session, as a completed sign-in leaves it: its access claims and refresh token. */
   async function session(user: User, workspaceId: string | null = null) {
     const membership =
       workspaceId === null
