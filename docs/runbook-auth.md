@@ -47,6 +47,7 @@ missing or invalid, and its log names the setting.
 | `CLEANUP_INTERVAL_MINUTES` | no | `60`: removes expired tokens, codes, invitations and old sign-in counters. Never removes accounts. |
 | `EMAIL_FROM_NAME`, `EMAIL_REPLY_TO`, `PRIVACY_STATEMENT_URL` | no | Shown in emails. |
 | `LOG_LEVEL` | no | `info`. `debug` only while investigating. |
+| `ERROR_EMAILS` | no | Who gets an email when auth logs an error (comma-separated; the API reads it too). Not an address: auth refuses to start. Blank: no emails. See §6. |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | only for §5 | The first Super Admin. Remove the password from `.env` afterwards. |
 
 After changing `.env`, recreate the service so it reads the new values (a plain restart does not):
@@ -99,7 +100,8 @@ rollback steps in a comment at the top of their `migration.sql` (in `services/au
 
 A new, empty database has no accounts. The seed script creates the Super Admin and the first workspace (Memphis City
 Council with its vote rules). Running it again is safe: it only marks the account as Super Admin and keeps
-everything else.
+everything else. After the first deployment's data copy (API runbook §5) there are no accounts either; the seed then
+finds the copied workspace by its slug and keeps its data and vote rules.
 
 1. In `.env`, set `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` (the password must meet the password rules).
    `SEED_WORKSPACE_NAME` and `SEED_WORKSPACE_SLUG` are optional.
@@ -135,6 +137,29 @@ docker compose $PROD logs auth | grep '"level":50'   # errors only (40 = warning
 
 Health checks are not logged (they would fill the log). When the database is unreachable, the log shows
 `health check: database unreachable` with the cause.
+
+Monitoring and alerts for the whole system (the outside uptime check on `/auth/health`, error emails and the backup
+ping) are in the API runbook §4.
+
+**Error emails.** When `ERROR_EMAILS` is set, every error auth logs (an unexpected error behind a 500, a failed
+background job, an audit write or a sign-in email that failed) is also emailed there, through Resend, with the
+subject `[Seventh Vote Auth] <what failed>`. Each kind of error is emailed at most once every 10 minutes, so an
+outage sends a few emails, not hundreds. Warnings and info lines are never emailed.
+
+An email carries a summary only: what failed, the error and its stack trace, the request's method, path and id, and
+the time. It never carries the request's body, headers, cookies, query or IP, nor user or record ids, and email
+addresses, tokens, passwords in URLs and sign-in codes are removed from the error text
+(`src/infrastructure/logging/crash-reporter.ts`; its test sends a crashing request full of secrets and checks none
+reaches the email). For the rest, search this log for the request id or the time.
+
+If an error email can't be sent, auth logs the warning `error email could not be sent` (a warning, so it doesn't
+email itself). To check the setup once, before the site is in use: stop the database for a moment and try to sign
+in, which fails with a 500.
+
+```bash
+docker compose $PROD stop db     # then try to sign in once in the browser: it fails
+docker compose $PROD start db    # one email "[Seventh Vote Auth] unhandled error" arrives
+```
 
 ## 7. Backup and restore
 
@@ -258,3 +283,21 @@ Actions worth watching:
 - `auth.mfa_failed`: a wrong sign-in code.
 - `auth.otp_send_failed`: an email didn't go out.
 - `workspace.deleted`, `membership.removed`, `workspace.principal_transferred`: changes to who has access.
+
+## 11. Running the tests
+
+The database tests need their own disposable database, migrated by both services. Locally that is
+`seventh_vote_test` in the same Postgres container. Never point the tests at `seventh_vote`, the dev database:
+they refuse any database whose name lacks "test" as a separate word (`seventh_vote_test` passes, `latest` does not).
+
+```bash
+cd services/auth
+TEST_DATABASE_URL="postgresql://<user>:<password>@localhost:5432/seventh_vote_test?schema=auth" npm test
+```
+
+In PowerShell, set it first: `$env:TEST_DATABASE_URL = "postgresql://..."`, then `npm test`. The user and password
+are `POSTGRES_USER` and `POSTGRES_PASSWORD` from `.env`.
+
+Without `TEST_DATABASE_URL`, only the tests that need no database run; the database suites are skipped. CI
+(`.github/workflows/auth-tests.yml`) creates and migrates its own test database on every push to main and on pull
+requests that change the auth service or the Django schema. On GitHub it is the "Auth service tests" workflow.

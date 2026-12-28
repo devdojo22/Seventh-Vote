@@ -23,9 +23,9 @@ docker compose $PROD ps
   them to the dossiers as drafts for a person to approve; it also collects local news and meeting videos (§6). It
   never uses Claude, and it never approves.
 
-It listens on port 8000 inside Docker (gunicorn, 300-second timeout). Users reach it only through the gateway at
+It listens on port 8000 inside Docker (gunicorn: one process with 8 threads, 300-second timeout). Users reach it only through the gateway at
 `/api/...`. Every request is checked with the auth service (`GET /auth/me`): the API keeps no accounts of its own.
-Its data is in the `public` schema of the shared PostgreSQL database. The crawler's downloaded PDFs are in the
+Its data is in the `app` schema of the shared PostgreSQL database. The crawler's downloaded PDFs are in the
 `source_files` volume (`/data/sources`).
 
 What it costs: a session asks Claude once per member. With `claude-sonnet-5-5` a 13-member session costs about
@@ -52,8 +52,11 @@ names the setting.
 | `SIMULATION_EVIDENCE_COUNT` | no | `6` dossier pieces per member. |
 | `SIMULATION_MAX_WORKERS` | no | `13`: members asked at the same time. |
 | `SIMULATION_TIMEOUT_SECONDS` | no | `270`. Must stay below gunicorn's 300 seconds. |
+| `SIMULATION_RUNS_PER_HOUR` | no | `30` new runs and retries per user per hour. Over it: 429. |
+| `COOKIE_SECURE` | no | `true` (shared with the auth service). Makes the Django admin's cookies https-only. |
 | `SERPAPI_API_KEY` | no | SerpAPI key for the weekly news and video search. Secret. Blank: no search. |
 | `LOG_LEVEL` | no | `INFO`. `DEBUG` only while investigating. |
+| `ERROR_EMAILS` | no | Who gets an email when the API or the crawl crashes (comma-separated). The auth service reads it too (auth runbook §6). Uses the auth service's `RESEND_API_KEY` and `EMAIL_FROM_ADDRESS`. Blank: no emails. |
 | `EMBEDDING_MODEL`, `EMBEDDING_CACHE_DIR` | no | Leave as in `.env.example`: the image is built with this model. |
 
 After changing `.env`, recreate the API so it reads the new values (a plain restart does not):
@@ -118,15 +121,53 @@ Worth knowing:
 - `health check: unapplied migrations` or `health check: database unreachable` explains an unhealthy API.
 - The crawler's web requests are not logged one by one: their addresses carry the SerpAPI key.
 
-What watches the system today:
+What watches the system:
 
-- `docker compose $PROD ps` shows an unhealthy service, and the gateway waits for a healthy API before it starts.
-- Docker brings a service back by itself when it crashes and after a server reboot (`restart: unless-stopped` in
-  `docker-compose.prod.yml`). A service stopped by hand with `docker compose $PROD stop` stays stopped.
-- The daily backup pings an outside service (`BACKUP_PING_URL`, §5), which emails when a day's backup is missing.
-- Every crawl is saved with its log (Django admin, Crawl runs, §6).
-- To decide: an outside uptime check that calls `https://<domain>/api/health` and `/auth/health` every few minutes
-  and emails when they fail.
+| What | Tells you | Set up in |
+| --- | --- | --- |
+| Outside uptime check | The site, the API or auth is down or unhealthy (email) | Below, once |
+| Error emails | The API or the crawl crashed, with the traceback; or auth logged an error (email) | `ERROR_EMAILS` in `.env`, below |
+| Backup ping | A day's backup is missing (email) | `BACKUP_PING_URL`, §5 |
+| Docker health checks | `docker compose $PROD ps` shows an unhealthy service; the gateway waits for a healthy API before it starts | Already on |
+| Restart policy | Nothing: Docker brings a crashed service back by itself, and everything after a server reboot | Already on (`restart: unless-stopped` in `docker-compose.prod.yml`) |
+| Crawl log | What each crawl found or why it failed | Django admin, Crawl runs, §6 |
+
+A service stopped by hand with `docker compose $PROD stop` stays stopped. The uptime check reports it.
+
+**Outside uptime check (set up once, after the site is on HTTPS).** It runs outside the server, so it also notices
+when the whole server is down, which nothing on the server can report. Any uptime service works; UptimeRobot's free
+plan is enough:
+
+1. Make an account, and add the people who should be told as alert contacts (email).
+2. Add two HTTP(s) monitors, every 5 minutes:
+   - `https://<domain>/api/health`
+   - `https://<domain>/auth/health`
+
+   Both answer 200 `{"status":"ok"}` when healthy and 503 when they can't reach the database (or, for the API, when
+   a migration is unapplied). Any answer other than 200, or none, counts as down.
+3. Check that both monitors show "up", then send a test alert from the service and check it arrives.
+
+The website itself needs no third monitor: both checks go through the same gateway and HTTPS as the website, so a
+broken gateway or certificate fails them too.
+
+**Error emails.** Set `ERROR_EMAILS` in `.env` (comma-separated), then recreate the API (§2) and auth
+(`docker compose $PROD up -d auth`). The API's go out through
+Resend with the auth service's `RESEND_API_KEY` and `EMAIL_FROM_ADDRESS`, with the subject prefix
+`[Seventh Vote API]`. Only crashes are emailed (an exception behind a 500, or in the crawl), not 4xx answers, and
+each kind of error at most once every 10 minutes, so an outage sends a few emails, not hundreds.
+
+An email carries a summary only: what failed, the time, the request's method and path, the error and its traceback.
+It never carries the request's query, cookies, headers or IP, local variables or the settings (Django's own error
+report has them, so it is not used), and email addresses, tokens, passwords in URLs and keys in URL parameters are
+removed from the error text (`core/logs.py`; `core/tests/test_error_emails.py` sends a crashing request full of
+secrets and checks none reaches the email). For the rest, search the log for the time or path. To check the setup:
+
+```bash
+docker compose $PROD exec api python manage.py sendtestemail --admins     # every ERROR_EMAILS address gets one
+```
+
+The auth service emails the same addresses, with the subject prefix `[Seventh Vote Auth]`, whenever it logs an
+error: what it emails and how to check it are in the auth runbook §6.
 
 ## 5. Backup and restore
 
@@ -149,6 +190,70 @@ To restore for real (this replaces the current data), follow the auth runbook §
 
 The crawler's downloaded PDFs (`source_files` volume) are not in the backup. They don't need to be: the city
 still has them, and their text and votes are in the database.
+
+### First deployment: the development data
+
+Production starts with the council data built on the development machine: the kept workspace's members, dossiers,
+key records, quotes, officers, embeddings and simulation runs, and the crawler's documents. It is copied once,
+before the site's first start. `scripts/prepare-prod-copy.sql` cleans the copy: it deletes every other workspace
+(as "Delete workspace" in the app does) and every account, with the audit log. Production then has no accounts:
+create the Super Admin afterwards (auth runbook §5); the seed keeps the copied workspace and its data.
+
+1. **On the development machine**, back up the database and clean a throwaway copy of it. The development
+   database itself is only read. The commands are bash: on Windows, run them in Git Bash after
+   `export MSYS_NO_PATHCONV=1`, or Git Bash turns the `/tmp/...` paths into Windows paths.
+
+   ```bash
+   docker compose exec db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/dev.dump'
+   docker compose cp db:/tmp/dev.dump dev.dump && docker compose exec db rm /tmp/dev.dump
+
+   docker run -d --name sv-copy -e POSTGRES_PASSWORD=copy-only -e POSTGRES_DB=seventh_vote pgvector/pgvector:pg16
+   until docker exec sv-copy pg_isready -U postgres -d seventh_vote -q; do sleep 2; done; sleep 3
+   docker cp dev.dump sv-copy:/tmp/dev.dump
+   docker cp scripts/prepare-prod-copy.sql sv-copy:/tmp/prepare-prod-copy.sql
+   docker exec sv-copy pg_restore -U postgres -d seventh_vote --no-owner --no-privileges /tmp/dev.dump
+   docker exec sv-copy psql -U postgres -d seventh_vote -v keep=memphis-city-council -f /tmp/prepare-prod-copy.sql
+   docker exec sv-copy pg_dump -U postgres -d seventh_vote -Fc -f /tmp/prod-copy.dump
+   docker cp sv-copy:/tmp/prod-copy.dump prod-copy.dump
+   docker rm -f sv-copy && rm dev.dump
+   ```
+
+   The script must end with `Done: one workspace left, no accounts.` On any problem it prints why, changes
+   nothing and exits non-zero (for example with a mistyped `keep` slug): fix it and run the script again.
+   `dev.dump` holds every account and the audit log; it is deleted at the end.
+
+2. **Copy `prod-copy.dump` to the server**, outside the repository (for example `scp prod-copy.dump
+   user@server:~/`).
+
+3. **On the server**, with `.env` filled in and before the site's first start. Only on a new, empty database:
+   `--clean` replaces what is there.
+
+   ```bash
+   docker compose $PROD up -d db
+   docker compose $PROD cp ~/prod-copy.dump db:/tmp/prod-copy.dump
+   docker compose $PROD exec db sh -c 'pg_restore --clean --if-exists --no-owner --no-privileges --exit-on-error \
+     -U "$POSTGRES_USER" -d "$POSTGRES_DB" /tmp/prod-copy.dump'
+   docker compose $PROD exec db rm /tmp/prod-copy.dump
+   docker compose $PROD up -d --build
+   ```
+
+   The copy carries its migration history, so auth logs `No pending migrations to apply.` and the API is healthy
+   without `migrate`. If the code on the server is newer than the copy, the API stays unhealthy until you run the
+   migrations (§3), as on any update.
+
+4. **Check** that the counts match the development data, then delete `prod-copy.dump` on the server and the
+   development machine:
+
+   ```bash
+   docker compose $PROD exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "
+     select (select count(*) from auth.workspaces) workspaces, (select count(*) from app.members) members,
+            (select count(*) from app.key_records) key_records, (select count(*) from app.dossier_embeddings) embeddings,
+            (select count(*) from app.simulation_runs) runs, (select count(*) from auth.users) accounts"'
+   ```
+
+   `workspaces` is 1 and `accounts` is 0. Then create the Super Admin (auth runbook §5). If the copied workspace
+   has no action rules yet, the seed adds Memphis's (censure, rules amendment and the others in
+   `services/auth/prisma/seed.ts`).
 
 ## 6. The crawler
 
