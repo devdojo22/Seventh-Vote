@@ -7,5 +7,5 @@ class Command(BaseCommand):
     help = "Embed every member's dossier for search."
 
     def handle(self, *args, **options):
-        DossierEmbedder().embed_all_members()
+        DossierEmbedder().embed_all_members(report=self.stdout.write)
         self.stdout.write(self.style.SUCCESS(f"Done. {DossierEmbedding.objects.count()} embeddings in the database."))

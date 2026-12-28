@@ -253,7 +253,6 @@ class DossierDetailSerializer(serializers.ModelSerializer):
         return {"versionNo": chosen.version.version_no, "basis": chosen.basis.value}
 
 
-# M4/01: council member with the version the simulator reads.
 class CouncilMemberSerializer(serializers.Serializer):
     """One council member as the simulator reads them: the dossier, and the version simulation_version()
     picked. `basis` is "approved", or "unreviewed" when no version has been approved yet."""
@@ -383,7 +382,6 @@ def version_evidence(version: DossierVersion) -> list[dict]:
         if data["sourceName"] or data["sourceUrl"]:
             items.append({"kind": kind, **data})
     return items
-
 
 
 MEMBER_CHOICE_ERROR = "Choose an active member of this council."

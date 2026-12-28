@@ -1,7 +1,5 @@
-# M4/01: new file. The simulation version rule.
-
 """Which dossier version the simulator reads for each member. This is the one place that decides it, so the
-council session, the prep brief and the M4 AI agents always read the same version of a member.
+council session, the prep brief and the AI agents always read the same version of a member.
 
     the member has an approved version   -> the latest approved version            basis "approved"
     no version has been approved yet     -> the current version, flagged           basis "unreviewed"
@@ -15,7 +13,7 @@ be wrong), labelled so the user knows how far to trust them.
 from dataclasses import dataclass
 
 from django.db import models
-from django.db.models import OuterRef, Subquery
+from django.db.models import OuterRef, Subquery, prefetch_related_objects
 
 from council.models import Dossier, DossierVersion, ReviewStatus
 
@@ -46,19 +44,25 @@ def simulation_version(dossier: Dossier) -> SimulationVersion:
     return SimulationVersion(dossier=dossier, version=version, basis=_basis(version))
 
 
-def council_versions(workspace_id: str) -> list[SimulationVersion]:
-    """simulation_version() for every active (not archived) member of the workspace, ordered by name, in a
-    fixed number of queries however many members there are."""
+def simulation_versions(dossiers: models.QuerySet) -> list[SimulationVersion]:
+    """simulation_version() for every dossier of `dossiers`, in its order, in two queries however many there are."""
     dossiers = list(
-        Dossier.objects.filter(workspace_id=workspace_id, member__archived_at__isnull=True)
-        .select_related("member")
+        dossiers.select_related("member")
         .annotate(approved_version_id=Subquery(_latest_approved(OuterRef("pk")).values("pk")[:1]))
-        .order_by("member__name")
     )
     chosen = {d.pk: d.approved_version_id or d.current_version_id for d in dossiers}
-    versions = DossierVersion.objects.filter(pk__in=chosen.values()).prefetch_related("key_records", "quotes")
-    by_id = {v.pk: v for v in versions}
+    by_id = {v.pk: v for v in DossierVersion.objects.filter(pk__in=chosen.values())}
     return [
         SimulationVersion(dossier=d, version=by_id[chosen[d.pk]], basis=_basis(by_id[chosen[d.pk]]))
         for d in dossiers
     ]
+
+
+def council_versions(workspace_id: str) -> list[SimulationVersion]:
+    """simulation_versions() of every active (not archived) member of the workspace, ordered by name, with their
+    key records and quotes loaded."""
+    chosen = simulation_versions(
+        Dossier.objects.filter(workspace_id=workspace_id, member__archived_at__isnull=True).order_by("member__name")
+    )
+    prefetch_related_objects([c.version for c in chosen], "key_records", "quotes")
+    return chosen

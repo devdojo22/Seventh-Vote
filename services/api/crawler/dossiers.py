@@ -16,7 +16,7 @@ from django.utils import timezone
 
 from council.models import Dossier, DossierVersion, KeyRecord, ReviewStatus
 from council.services import save_dossier
-from council.simulation_version import simulation_version
+from council.simulation_version import simulation_version, simulation_versions
 from crawler.download import START
 from crawler.models import Document
 from crawler.votes import AMENDMENT, HOLD, MAIN, SURNAMES, RollCall, item_details, read_minutes
@@ -170,14 +170,17 @@ def fields_of(row, skip: set) -> dict:
 # --- Reading them back: vote numbers and test cases ---
 
 def roll_calls(dossiers: QuerySet) -> dict[tuple[date, str, str], dict]:
-    """The crawler's roll calls in the approved versions: {(date, title, description): {"casts", "source_url"}}."""
+    """The crawler's roll calls in the approved versions: {(date, title, description): {"casts", "source_url"}}.
+    Three queries however many members."""
+    slugs = {chosen.version.pk: chosen.dossier.member.slug for chosen in simulation_versions(dossiers)}
+    member_order = {version_id: index for index, version_id in enumerate(slugs)}
+    records = KeyRecord.objects.filter(version_id__in=slugs, description__contains=ROLL_CALL)
     calls = {}
-    for dossier in dossiers.select_related("member"):
-        records = simulation_version(dossier).version.key_records.filter(description__contains=ROLL_CALL)
-        for record in records:
-            call = calls.setdefault((record.date, record.title, record.description),
-                                    {"casts": {}, "source_url": record.source_url})
-            call["casts"][dossier.member.slug] = record.outcome
+    # Member by member, each in position order (sorted() keeps the query's position order within a member).
+    for record in sorted(records, key=lambda record: member_order[record.version_id]):
+        call = calls.setdefault((record.date, record.title, record.description),
+                                {"casts": {}, "source_url": record.source_url})
+        call["casts"][slugs[record.version_id]] = record.outcome
     return calls
 
 

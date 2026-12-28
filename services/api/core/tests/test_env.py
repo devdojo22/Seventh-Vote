@@ -107,15 +107,22 @@ class SettingsTests(SimpleTestCase):
     def test_logs_reach_the_console_with_debug_off(self):
         settings = load_settings()
         self.assertFalse(settings["DEBUG"])
-        self.assertEqual(settings["LOGGING"]["root"], {"handlers": ["console"], "level": "INFO"})
+        self.assertEqual(settings["LOGGING"]["root"], {"handlers": ["console", "error_email"], "level": "INFO"})
         # Django's default "django" handlers print only with DEBUG on; server errors log under django.request.
-        self.assertEqual(settings["LOGGING"]["loggers"]["django"]["handlers"], ["console"])
+        self.assertEqual(settings["LOGGING"]["loggers"]["django"]["handlers"], ["console", "error_email"])
         self.assertEqual(load_settings(LOG_LEVEL="WARNING")["LOGGING"]["root"]["level"], "WARNING")
         # Request URLs are never logged: SerpAPI's carry the API key.
         loggers = load_settings(LOG_LEVEL="DEBUG")["LOGGING"]["loggers"]
         self.assertEqual((loggers["httpx"], loggers["httpx2"]), ({"level": "WARNING"}, {"level": "WARNING"}))
         with self.assertRaises(ImproperlyConfigured):
             load_settings(LOG_LEVEL="loud")
+
+    def test_error_emails_go_to_error_emails(self):
+        self.assertEqual(load_settings()["ADMINS"], [])
+        self.assertEqual(
+            load_settings(ERROR_EMAILS="ops@example.com, dev@example.com")["ADMINS"],
+            [("ops@example.com", "ops@example.com"), ("dev@example.com", "dev@example.com")],
+        )
 
     def test_the_healthcheck_host_is_always_allowed(self):
         # services/api/Dockerfile's HEALTHCHECK sends Host "api"; a deployment listing only its domain must still

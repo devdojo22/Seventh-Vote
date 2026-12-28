@@ -107,12 +107,13 @@ class DossierEmbedder:
         ])
         return len(pieces)
 
-    def embed_all_members(self):
-        """Embeds, for every member, the version the simulator reads (latest approved, else current)."""
+    def embed_all_members(self, report=print):
+        """Embeds, for every member, the version the simulator reads (latest approved, else current).
+        `report` gets one line per member (the crawler's convention)."""
         for dossier in Dossier.objects.select_related("member").filter(member__archived_at__isnull=True):
             version = simulation_version(dossier).version
             count = self.embed_version(version)
-            print(f"{version.name} v{version.version_no}: {count} pieces")
+            report(f"{version.name} v{version.version_no}: {count} pieces")
 
 
 def embed_after_approve(version):

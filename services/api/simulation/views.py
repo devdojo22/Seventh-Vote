@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.permissions import HasWorkspacePermission
+from core.uuids import is_uuid
 from council.models import Dossier
 from simulation.errors import LlmNotConfigured, RetryNotAvailable, run_failed
 from simulation.history import list_runs
@@ -15,6 +16,7 @@ from simulation.models import SimulationRun
 from simulation.serializers import AgendaSerializer, ThresholdQuerySerializer
 from simulation.services import claim_retry, end_if_cut_off, retry_failed_members, retry_work, run_simulation
 from simulation.snapshot import answers_with_snapshot
+from simulation.throttles import SimulationRunThrottle
 from simulation.voting import (
     ACTUAL_VOTES, ORDINARY_ID, Row, action_rules, compare_votes, procedure_of, quorum_of, rule_or_ordinary,
     seat_count_for, threshold_for,
@@ -40,17 +42,9 @@ def run_to_json(run):
     }
 
 
-def _is_uuid(ref):
-    try:
-        uuid.UUID(ref)
-    except ValueError:
-        return False
-    return True
-
-
 def _member_ref(ref):
     """A member's slug, or their UUID when they have no slug."""
-    return str(uuid.UUID(ref)) if _is_uuid(ref) else ref
+    return str(uuid.UUID(ref)) if is_uuid(ref) else ref
 
 
 def _member_refs(value):
@@ -93,6 +87,53 @@ def _action_rule_id(value, is_session, vote_rules, member_count):
     return value
 
 
+def _active_dossiers(workspace_id, vote_rules):
+    """The dossiers of the workspace's active members. More active members than seats can't be counted."""
+    active = list(Dossier.objects.select_related("member").filter(
+        workspace_id=workspace_id, member__archived_at__isnull=True
+    ))
+    if vote_rules and len(active) > vote_rules["bodySize"]:
+        raise ValidationError({
+            "members": f"This workspace has {len(active)} active members but {vote_rules['bodySize']} voting "
+            "seats. Archive members or update the body size in Workspace settings."
+        })
+    return active
+
+
+def _check_named(all_active, refs, attendance_refs):
+    """Every member named must be active here, and none both pitched and absent or recused."""
+    found = {d.member.slug for d in all_active} | {str(d.member_id) for d in all_active}
+    for field, named in (("members", refs), ("attendance", attendance_refs)):
+        missing = set(named or ()) - found
+        if missing:
+            raise ValidationError({field: f"Not found in this workspace: {', '.join(sorted(missing))}"})
+    # Compared as members: one list may use a slug and the other a UUID.
+    if refs and attendance_refs:
+        pitched_ids = {d.member_id for d in all_active if _matches(d, refs)}
+        if any(_matches(d, attendance_refs) for d in all_active if d.member_id in pitched_ids):
+            raise ValidationError({"attendance": "A member can't be both pitched and absent or recused."})
+
+
+def _pitched(all_active, refs, attendance_refs):
+    """The dossiers to ask: the members named, else everyone not absent or recused."""
+    if refs:
+        return [d for d in all_active if _matches(d, refs)]
+    if refs is not None and attendance_refs is not None:
+        return []  # a session with nobody present
+    return [d for d in all_active if not _matches(d, attendance_refs or {})]
+
+
+def _attendance(all_active, dossiers, attendance_refs):
+    """{memberId: "absent" | "recused"} for every active member not pitched; absent unless named."""
+    pitched = {d.member_id for d in dossiers}
+    named = attendance_refs or {}
+    return {
+        str(d.member_id): named.get(d.member.slug) or named.get(str(d.member_id)) or "absent"
+        for d in all_active
+        if d.member_id not in pitched
+    }
+
+
 class SimulationCreateView(APIView):
     """POST /api/simulations
 
@@ -108,10 +149,13 @@ class SimulationCreateView(APIView):
 
     Returns the saved run (201): "done", or "partial" when some members have no answer (see /retry).
     When no member answered: 502 simulation_failed or 503 ai_credits_exhausted (details.runId).
-    503 llm_not_configured when the server has no API key. Needs runRehearsals.
+    503 llm_not_configured when the server has no API key. 429 throttled over the hourly limit
+    (simulation.throttles). Needs runRehearsals.
 
     GET /api/simulations?kind=prep&member=jerri-green&limit=20&before=<next>
     The workspace's saved runs, newest first (simulation.history). Needs viewResults."""
+
+    throttle_classes = [SimulationRunThrottle]
 
     def get_permissions(self):
         permission = "viewResults" if self.request.method == "GET" else "runRehearsals"
@@ -124,40 +168,12 @@ class SimulationCreateView(APIView):
         agenda_input = AgendaSerializer(data=request.data.get("agenda"))
         if not agenda_input.is_valid():
             raise ValidationError({"agenda": agenda_input.errors})
-        agenda = agenda_input.validated_data
         refs = _member_refs(request.data.get("members"))
         attendance_refs = _attendance_refs(request.data.get("attendance"))
-        active = Dossier.objects.select_related("member").filter(
-            workspace_id=request.user.workspace_id, member__archived_at__isnull=True
-        )
-
-        # More active members than seats can't be counted.
         vote_rules = request.user.vote_rules
-        active_count = active.count()
-        if vote_rules and active_count > vote_rules["bodySize"]:
-            raise ValidationError({
-                "members": f"This workspace has {active_count} active members but {vote_rules['bodySize']} voting "
-                "seats. Archive members or update the body size in Workspace settings."
-            })
-
-        all_active = list(active)
-        found = {d.member.slug for d in all_active} | {str(d.member_id) for d in all_active}
-        for field, named in (("members", refs), ("attendance", attendance_refs)):
-            missing = set(named or ()) - found
-            if missing:
-                raise ValidationError({field: f"Not found in this workspace: {', '.join(sorted(missing))}"})
-        # Compared as members: one list may use a slug and the other a UUID.
-        if refs and attendance_refs:
-            pitched_ids = {d.member_id for d in all_active if _matches(d, refs)}
-            if any(_matches(d, attendance_refs) for d in all_active if d.member_id in pitched_ids):
-                raise ValidationError({"attendance": "A member can't be both pitched and absent or recused."})
-
-        if refs:
-            dossiers = [d for d in all_active if _matches(d, refs)]
-        elif refs is not None and attendance_refs is not None:
-            dossiers = []  # a session with nobody present
-        else:
-            dossiers = [d for d in all_active if not _matches(d, attendance_refs or {})]
+        all_active = _active_dossiers(request.user.workspace_id, vote_rules)
+        _check_named(all_active, refs, attendance_refs)
+        dossiers = _pitched(all_active, refs, attendance_refs)
 
         is_session = attendance_refs is not None or not refs
         action_rule = _action_rule_id(request.data.get("actionRule"), is_session, vote_rules, len(all_active))
@@ -167,24 +183,13 @@ class SimulationCreateView(APIView):
         if dossiers and not settings.ANTHROPIC_API_KEY:
             raise LlmNotConfigured()
 
-        attendance = None
-        if is_session:
-            pitched = {d.member_id for d in dossiers}
-            named = attendance_refs or {}
-            attendance = {}
-            for d in all_active:
-                if d.member_id not in pitched:
-                    attendance[str(d.member_id)] = (
-                        named.get(d.member.slug) or named.get(str(d.member_id)) or "absent"
-                    )
-
         run = run_simulation(
             workspace_id=request.user.workspace_id,
             user_id=request.user.user_id,
-            agenda=agenda,
+            agenda=agenda_input.validated_data,
             dossiers=dossiers,
             vote_rules=vote_rules,
-            attendance=attendance,
+            attendance=_attendance(all_active, dossiers, attendance_refs) if is_session else None,
             action_rule=action_rule,
         )
         if run.status == SimulationRun.Status.FAILED:
@@ -225,6 +230,7 @@ class SimulationRetryView(APIView):
     help or is already running. Needs runRehearsals."""
 
     permission_classes = [HasWorkspacePermission.of("runRehearsals")]
+    throttle_classes = [SimulationRunThrottle]
 
     def post(self, request, run_id):
         run = get_object_or_404(SimulationRun, id=run_id, workspace_id=request.user.workspace_id)
@@ -275,7 +281,7 @@ def _actual_votes(value, member_ids):
         raise ValidationError({"votes": "Must map each member's UUID to their actual vote."})
     votes = {}
     for ref, vote in value.items():
-        if not isinstance(ref, str) or not _is_uuid(ref):
+        if not is_uuid(ref):
             raise ValidationError({"votes": f"Not a member UUID: {ref}"})
         if vote not in ACTUAL_VOTES:
             raise ValidationError({"votes": f"Vote must be one of {', '.join(ACTUAL_VOTES)}."})

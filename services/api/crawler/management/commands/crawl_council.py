@@ -8,6 +8,7 @@
 
     python manage.py crawl_council [--search] [--since YYYY-MM-DD]"""
 
+import logging
 from datetime import date
 
 from django.conf import settings
@@ -20,6 +21,8 @@ from crawler.download import START, download_city_files, new_client
 from crawler.models import CrawlRun, Document
 from crawler.news import read_local_memphis, search_news
 from crawler.videos import find_videos
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -52,6 +55,7 @@ class Command(BaseCommand):
             run.status = CrawlRun.Status.DONE
         except Exception as error:
             report(f"Failed: {type(error).__name__}: {error}")
+            logger.exception("Crawl run %s failed", run.id)  # also emailed (core/settings.py, Error emails)
             run.status = CrawlRun.Status.FAILED
             raise
         finally:

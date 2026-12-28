@@ -9,10 +9,10 @@ from rest_framework.views import APIView
 
 from core.permissions import HasWorkspacePermission
 
-from council import review, services, simulation_version  # M4/01: simulation_version
+from council import review, services, simulation_version
 from council.models import CouncilOfficer, Dossier, DossierArchiveEvent, DossierVersion, ReviewStatusChange
 from council.serializers import (
-    CouncilMemberSerializer,  # M4/01
+    CouncilMemberSerializer,
     CouncilOfficerSerializer,
     DossierArchiveEventSerializer,
     DossierCreateSerializer,
@@ -236,7 +236,6 @@ class DossierEvidenceView(WorkspaceDossierMixin, generics.ListAPIView):
         return Response(version_evidence(self.get_version(self.version_no_from_query())))
 
 
-# M4/01: GET /api/council
 # --- Council: what the simulator reads -------------------------------------------------------------------
 
 
@@ -246,6 +245,7 @@ class CouncilView(generics.ListAPIView):
 
     permission_classes = [CanViewDossiers]
     serializer_class = CouncilMemberSerializer
+
     def get_queryset(self):
         return simulation_version.council_versions(self.request.user.workspace_id)
 

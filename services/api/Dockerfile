@@ -20,4 +20,6 @@ EXPOSE 8000
 # The start period covers the migrations docker-compose runs before the server starts.
 HEALTHCHECK --interval=10s --timeout=10s --start-period=30s --retries=3 \
   CMD ["python", "-c", "import urllib.request as r; r.urlopen(r.Request('http://127.0.0.1:8000/api/health', headers={'Host': 'api'}), timeout=9)"]
-CMD ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000", "--timeout", "300"]
+# One process with 8 threads: a simulation waiting on Claude (up to 270 s) holds one thread, the others keep
+# answering. Threads, not more processes, so the embedding model is loaded once.
+CMD ["gunicorn", "core.wsgi:application", "--bind", "0.0.0.0:8000", "--timeout", "300", "--threads", "8"]

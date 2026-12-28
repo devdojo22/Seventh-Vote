@@ -1,5 +1,4 @@
 import json
-import uuid
 from dataclasses import dataclass, field
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -9,6 +8,8 @@ from django.conf import settings
 from rest_framework import status
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
 from rest_framework.exceptions import APIException, AuthenticationFailed
+
+from core.uuids import is_uuid
 
 
 ROLES = {"PRINCIPAL", "AFFILIATE"}
@@ -102,16 +103,6 @@ def _vote_rules(value) -> dict | None:
     return rules
 
 
-def _is_uuid(value) -> bool:
-    if not isinstance(value, str):
-        return False
-    try:
-        uuid.UUID(value)
-    except ValueError:
-        return False
-    return True
-
-
 def _verified_claims(token: str) -> dict:
     """Signature, expiry, issuer, audience and claim shapes; every failure is the same 401."""
     try:
@@ -129,8 +120,8 @@ def _verified_claims(token: str) -> dict:
     valid = (
         claims.get("typ") == "access"
         and claims.get("mfa") is True
-        and _is_uuid(claims.get("sub"))
-        and (claims.get("wid") is None or _is_uuid(claims.get("wid")))
+        and is_uuid(claims.get("sub"))
+        and (claims.get("wid") is None or is_uuid(claims.get("wid")))
         and (claims.get("role") is None or claims.get("role") in ROLES)
         and isinstance(sv, int)  # a whole number of 0 or more, not a bool
         and not isinstance(sv, bool)
