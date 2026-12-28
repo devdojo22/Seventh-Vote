@@ -31,7 +31,6 @@ const MS_PER_MINUTE = 60 * 1000;
 const MS_PER_HOUR = 60 * MS_PER_MINUTE;
 const MS_PER_DAY = 24 * MS_PER_HOUR;
 
-/** docker compose passes blank `KEY=` lines through as empty strings; treat them as unset. */
 const optional = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess((value) => (value === '' ? undefined : value), schema);
 
@@ -86,21 +85,30 @@ const environmentSchema = z.object({
     .url()
     .transform((value) => value.replace(/\/+$/, '')),
 
+  ERROR_EMAILS: optional(
+    z
+      .string()
+      .default('')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((address) => address.trim().toLowerCase())
+          .filter((address) => address !== ''),
+      )
+      .pipe(z.array(z.string().email('ERROR_EMAILS must be email addresses, separated by commas'))),
+  ),
+
   CLEANUP_INTERVAL_MINUTES: optional(z.coerce.number().int().min(1).max(1440).default(60)),
 
   INVITATION_TTL_HOURS: optional(z.coerce.number().int().min(1).max(336).default(72)),
 
   COOKIE_SECURE: booleanFlag,
 
-  // Proxies in front of this service that add to X-Forwarded-For: the gateway (1, local), or the host's web server
-  // and the gateway (2, production). More than are really there lets a client forge its IP past the rate limits;
-  // fewer makes every client share the nearest proxy's IP, and so one rate limit.
   TRUST_PROXY_HOPS: optional(z.coerce.number().int().min(0).max(5).default(1)),
 });
 
 export type NodeEnvironment = 'development' | 'production' | 'test';
 export type LogLevel = 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
-
 
 export interface SessionPolicy {
   readonly persistentTtlMs: number;
@@ -139,6 +147,7 @@ export interface AppConfig {
   readonly otpHmacKey: string;
   readonly email: EmailConfig;
   readonly appBaseUrl: string;
+  readonly errorEmails: readonly string[];
   readonly cookieSecure: boolean;
   readonly invitationTtlMs: number;
   readonly trustProxyHops: number;
@@ -198,6 +207,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       privacyStatementUrl: e.PRIVACY_STATEMENT_URL ?? null,
     }),
     appBaseUrl: e.APP_BASE_URL,
+    errorEmails: Object.freeze([...e.ERROR_EMAILS]),
     cookieSecure: e.COOKIE_SECURE,
     invitationTtlMs: e.INVITATION_TTL_HOURS * MS_PER_HOUR,
     trustProxyHops: e.TRUST_PROXY_HOPS,

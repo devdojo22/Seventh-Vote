@@ -2,7 +2,8 @@ import { createApp } from './app.js';
 import { ConfigurationError, loadConfig, type AppConfig } from './config/environment.js';
 import { createDatabaseHealthCheck, createPrismaRepositories, createServices } from './dependencies.js';
 import { createPrismaClient } from './infrastructure/database/prisma.client.js';
-import { ResendEmailSender } from './infrastructure/email/email-sender.js';
+import { describeDeliveryError, ResendEmailSender } from './infrastructure/email/email-sender.js';
+import { CrashReporter } from './infrastructure/logging/crash-reporter.js';
 import { startCleanupJob } from './modules/cleanup/cleanup.job.js';
 import { PrismaCleanupRepository } from './modules/cleanup/cleanup.repository.js';
 import { createLogger } from './infrastructure/logging/logger.js';
@@ -22,14 +23,26 @@ function loadConfigOrExit(): AppConfig {
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 const config = loadConfigOrExit();
-const logger = createLogger(config.logLevel);
+const emailSender = new ResendEmailSender(config.email);
+const crashReporter =
+  config.errorEmails.length === 0
+    ? null
+    : new CrashReporter({
+        recipients: config.errorEmails,
+        sender: emailSender,
+        origin: `${config.nodeEnv}, ${config.appBaseUrl}`,
+        onDeliveryFailure: (error) => {
+          logger.warn({ delivery: describeDeliveryError(error) }, 'error email could not be sent');
+        },
+      });
+const logger = createLogger(config.logLevel, crashReporter ?? undefined);
 const prisma = createPrismaClient(config.databaseUrl);
 const repositories = createPrismaRepositories(prisma);
 
 const app = createApp({
   config,
   logger,
-  services: createServices(config, repositories, new ResendEmailSender(config.email)),
+  services: createServices(config, repositories, emailSender),
   checkDatabase: createDatabaseHealthCheck(prisma),
   rateLimitCounters: repositories.loginAttempts,
 });
@@ -59,11 +72,12 @@ function shutdown(signal: NodeJS.Signals): void {
 
   server.close((error) => {
     if (error) logger.error({ err: error }, 'error while closing HTTP server');
-    prisma
+    void prisma
       .$disconnect()
       .catch((disconnectError: unknown) => {
         logger.error({ err: disconnectError }, 'error while disconnecting from the database');
       })
+      .then(() => crashReporter?.whenIdle())
       .finally(() => {
         process.exit(error ? 1 : 0);
       });

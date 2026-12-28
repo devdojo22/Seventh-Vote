@@ -1,6 +1,5 @@
-import { pino, stdSerializers, type Logger } from 'pino';
+import { multistream, pino, stdSerializers, type Logger } from 'pino';
 import type { LogLevel } from '../../config/environment.js';
-
 
 const SECRET_FIELDS = [
   'password',
@@ -19,7 +18,6 @@ const SECRET_FIELDS = [
   'cookie',
   '["set-cookie"]',
 ];
-
 
 const BODY_CONTAINERS = ['body', 'input'];
 
@@ -41,17 +39,28 @@ const REDACTED_PATHS = [
 
 const errSerializer = stdSerializers.errWithCause;
 
-
 export const REQUEST_LOG_OPTIONS = {
   wrapSerializers: false,
   serializers: { req: stdSerializers.req, res: stdSerializers.res, err: errSerializer },
 };
 
-export function createLogger(level: LogLevel): Logger {
-  return pino({
+export interface ErrorLineDestination {
+  write(line: string): void;
+}
+
+export function createLogger(level: LogLevel, errorLines?: ErrorLineDestination): Logger {
+  const options = {
     level,
     base: { service: 'auth' },
     serializers: { err: errSerializer },
     redact: { paths: REDACTED_PATHS, censor: '[redacted]' },
-  });
+  };
+  if (errorLines === undefined) return pino(options);
+  return pino(
+    options,
+    multistream([
+      { level: 'trace', stream: process.stdout },
+      { level: 'error', stream: errorLines },
+    ]),
+  );
 }
