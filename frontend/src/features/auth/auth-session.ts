@@ -16,20 +16,27 @@ import {
   type ChangePasswordRequest,
   type SessionResponse,
 } from './auth-api';
+import { broadcastAuth, listenForAuthBroadcasts, type AuthBroadcast } from './auth-broadcast';
 import { isSignOutPending, setSignOutPending } from './sign-out-marker';
 
-/** The user signed out on this device; the refresh cookie must not bring the session back. */
 class SignedOutError extends Error {
   override readonly name = 'SignedOutError';
 }
 
-/** Signing out cleared this device, but the server could not be told; its session may still be live. */
+class SessionChangedError extends Error {
+  override readonly name = 'SessionChangedError';
+}
+
 export class SignOutIncompleteError extends Error {
   override readonly name = 'SignOutIncompleteError';
 }
 
 export function isSessionRejected(error: unknown): boolean {
-  return error instanceof SignedOutError || (error instanceof ApiError && error.status === 401);
+  return (
+    error instanceof SignedOutError ||
+    error instanceof SessionChangedError ||
+    (error instanceof ApiError && error.status === 401)
+  );
 }
 
 class StaleSessionError extends Error {
@@ -61,6 +68,20 @@ export function startSession(session: SessionResponse): void {
   clearUserData({ keepInvitation: !previousUser });
   setSignOutPending(false);
   useAuthSessionStore.getState().setSession(session);
+  broadcastAuth('signed-in');
+}
+
+function tokenSubject(accessToken: string): string | null {
+  const payload = accessToken.split('.')[1];
+  if (payload === undefined) return null;
+  try {
+    const claims: unknown = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    if (typeof claims !== 'object' || claims === null) return null;
+    const { sub } = claims as { sub?: unknown };
+    return typeof sub === 'string' ? sub : null;
+  } catch {
+    return null;
+  }
 }
 
 const REFRESH_COOKIE_LOCK = 'seventh-vote:refresh-cookie';
@@ -72,20 +93,22 @@ function withRefreshCookie<T>(request: () => Promise<T>): Promise<T> {
 
 let refreshing: { epoch: number; promise: Promise<string> } | null = null;
 
-function refreshAccessToken(): Promise<string> {
+function refreshAccessToken({ fresh = false } = {}): Promise<string> {
   const epoch = currentEpoch();
-  if (refreshing?.epoch === epoch) return refreshing.promise;
+  if (!fresh && refreshing?.epoch === epoch) return refreshing.promise;
   const previous = refreshing?.promise;
   const promise = (async () => {
-    // Its outcome belongs to the older epoch; only its completion matters here.
     if (previous) await previous.catch(() => undefined);
     if (isSignOutPending()) {
-      // Signed out here earlier without the server confirming it: finish that instead of signing back in.
       await endServerSession();
       throw new SignedOutError('Signed out on this device');
     }
     const session = await withRefreshCookie(() => refreshSession());
     if (currentEpoch() !== epoch) throw new StaleSessionError('Session changed during refresh');
+    const loaded = useAuthSessionStore.getState().user;
+    if (loaded !== null && tokenSubject(session.accessToken) !== loaded.id) {
+      throw new SessionChangedError('The session now belongs to another user');
+    }
     useAuthSessionStore.getState().rotateSession(session);
     return session.accessToken;
   })().finally(() => {
@@ -169,7 +192,6 @@ export async function changeOwnPassword(request: ChangePasswordRequest): Promise
   return true;
 }
 
-/** Asks the server to end the session behind the refresh cookie; true once it has. */
 async function endServerSession(): Promise<boolean> {
   try {
     await withRefreshCookie(() => logoutSession());
@@ -181,13 +203,45 @@ async function endServerSession(): Promise<boolean> {
 }
 
 export async function signOut(): Promise<void> {
-  // Marked before anything else, so a failed request, a closed tab or a lost connection can't leave a cookie that
-  // signs the next visitor back in: until the server confirms, every tab finishes the sign-out instead.
   setSignOutPending(true);
   useAuthSessionStore.getState().clear();
   useVerificationChallengeStore.getState().clearChallenge();
   clearUserData({ keepInvitation: false });
+  broadcastAuth('signed-out');
   if (!(await endServerSession()) && !(await endServerSession())) {
     throw new SignOutIncompleteError('The server did not confirm the sign-out');
   }
+}
+
+function onOtherTab(message: AuthBroadcast): void {
+  const { accessToken, user, status } = useAuthSessionStore.getState();
+  if (accessToken === null && user === null && status !== 'loading') return;
+  if (message === 'signed-out') {
+    useAuthSessionStore.getState().clear();
+    useVerificationChallengeStore.getState().clearChallenge();
+    clearUserData({ keepInvitation: false });
+  } else if (user === null) {
+    useAuthSessionStore.getState().invalidate();
+  } else {
+    void followSignInElsewhere(user.id);
+  }
+}
+
+async function followSignInElsewhere(userId: string): Promise<void> {
+  const epoch = currentEpoch();
+  const previousWorkspace = useAuthSessionStore.getState().workspaceId;
+  try {
+    await refreshAccessToken({ fresh: true });
+  } catch (error) {
+    if (isSessionRejected(error) && currentEpoch() === epoch) useAuthSessionStore.getState().invalidate();
+    return;
+  }
+  const { workspaceId, user } = useAuthSessionStore.getState();
+  if (currentEpoch() !== epoch || user?.id !== userId) return;
+  if (workspaceId !== previousWorkspace) useWorkspaceStore.getState().clearCalls();
+  await reloadCurrentUser().catch(() => undefined);
+}
+
+export function followOtherTabs(): void {
+  listenForAuthBroadcasts(onOtherTab);
 }

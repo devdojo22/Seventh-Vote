@@ -25,6 +25,7 @@ interface AuthSessionState {
   setStatus: (status: AuthStatus) => void;
   clear: () => void;
   expire: () => void;
+  invalidate: () => void;
   advanceEpoch: () => void;
 }
 
@@ -66,6 +67,15 @@ export const useAuthSessionStore = create<AuthSessionState>()((set) => ({
       user: null,
       status: 'anonymous',
       sessionExpired: s.user !== null,
+      epoch: s.epoch + 1,
+    })),
+  invalidate: () =>
+    set((s) => ({
+      accessToken: null,
+      workspaceId: null,
+      role: null,
+      user: null,
+      status: 'unknown',
       epoch: s.epoch + 1,
     })),
   advanceEpoch: () => set((s) => ({ epoch: s.epoch + 1 })),
