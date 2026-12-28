@@ -1,4 +1,3 @@
-import type { RecusalMode, TieBreak } from '@/features/access/access-api';
 import type { SimulationAnswer } from '@/features/simulation/simulation-api';
 import type { Member, MemberId } from './member';
 
@@ -60,7 +59,6 @@ export const MEMBER_FAILURE_CODES = [
   'ai_timeout',
   'ai_invalid_response',
   'server_error',
-  // The member's dossier version is gone: no retry can ask them, the session must be run again.
   'version_unavailable',
 ] as const;
 export type MemberFailureCode = (typeof MEMBER_FAILURE_CODES)[number];
@@ -122,6 +120,11 @@ export interface Threshold {
   note: string;
   abstentions: number;
 }
+
+export const RECUSAL_MODES = ['excluded', 'present'] as const;
+export type RecusalMode = (typeof RECUSAL_MODES)[number];
+export const TIE_BREAKS = ['fails', 'chair', 'passes'] as const;
+export type TieBreak = (typeof TIE_BREAKS)[number];
 
 export interface VoteProcedure {
   recusal: RecusalMode;

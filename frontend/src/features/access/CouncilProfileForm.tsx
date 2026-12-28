@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { CONTROL_CLASS, Field } from '@/components/ui/Field';
+import { CONTROL_CLASS, ErrorMessage, Field } from '@/components/ui/Field';
 import { describedBy } from '@/lib/aria';
 import { useAppStore } from '@/stores/app-store';
 import { updateCouncilProfile, type WorkspaceSettings } from './access-api';
@@ -177,11 +177,7 @@ export function CouncilProfileForm({
           <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
             {isSubmitting ? 'Saving…' : 'Save council profile'}
           </Button>
-          {error && (
-            <p role="alert" className="text-xs font-semibold text-brick">
-              {error}
-            </p>
-          )}
+          <ErrorMessage message={error} />
         </div>
       </form>
     </Card>

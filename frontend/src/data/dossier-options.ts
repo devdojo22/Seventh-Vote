@@ -19,12 +19,6 @@ export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
   approved: 'Approved',
 };
 
-export const REVIEW_STATUS_DESCRIPTIONS: Record<ReviewStatus, string> = {
-  draft: 'Being written or researched. Not checked yet.',
-  in_review: 'Ready for someone to check the content and its sources.',
-  approved: 'Content and sources have been checked.',
-};
-
 export const REVIEW_STATUS_CLASSES: Record<ReviewStatus, string> = {
   draft: 'border border-line bg-paper text-muted',
   in_review: 'bg-steel-bg text-steel',

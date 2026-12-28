@@ -5,13 +5,15 @@ import {
   useRef,
   useState,
   type ComponentType,
+  type FocusEvent,
   type ReactNode,
 } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { Callout } from '@/components/ui/Callout';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { CONTROL_CLASS } from '@/components/ui/Field';
 import { INPUT_ICON_CLASS } from '@/components/ui/IconInput';
+import { PRIMARY_LINK_CLASS } from '@/components/ui/link-classes';
 import { Loader } from '@/components/ui/Loader';
 import {
   ArrowUpRightIcon,
@@ -28,19 +30,22 @@ import {
   SourceDocIcon,
   type IconProps,
 } from '@/components/ui/icons';
+import { LoadError } from '@/components/ui/LoadError';
+import { moveTabFocus } from '@/components/ui/tab-keys';
 import {
   REVIEW_STATUS_CAPTIONS,
+  REVIEW_STATUS_DOTS,
   REVIEW_STATUS_LABELS,
   REVIEW_STATUS_STEPS,
 } from '@/data/dossier-options';
+import { formatDateAndTime } from '@/lib/date-format';
+import { useLoad } from '@/lib/use-load';
 import { REVIEW_STATUSES, type ReviewStatus } from '@/types/dossier';
 import { dossierHref, listDossiers, type DossierSummary } from './dossier-api';
 import { ArchivedBadge, ReviewStatusBadge } from './DossierBadges';
-import { formatDateAndTime } from './dossier-format';
-import { DossierNotAvailable, LoadError } from './DossierStates';
-import { PRIMARY_LINK_CLASS } from './link-classes';
+import { describeDossierError } from './dossier-errors';
+import { DossierNotAvailable } from './DossierStates';
 import { useDossierAccess } from './use-dossier-access';
-import { useLoad } from './use-load';
 
 type StatusFilter = ReviewStatus | 'all';
 type SortKey = 'updated' | 'name' | 'district';
@@ -65,18 +70,10 @@ const STATUS_CARD: Record<ReviewStatus, { Icon: ComponentType<IconProps>; tile: 
   approved: { Icon: ShieldIcon, tile: 'bg-pine-bg text-pine' },
 };
 
-const STATUS_BAR: Record<ReviewStatus, string> = {
-  draft: 'bg-muted/60',
-  in_review: 'bg-steel',
-  approved: 'bg-pine',
-};
-
 const ROW_GRID =
   'md:grid md:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)_minmax(0,1.6fr)_4rem_minmax(0,1.1fr)_5.5rem] md:items-center md:gap-4';
 
 const IS_MAC = typeof navigator !== 'undefined' && /mac|iphone|ipad/i.test(navigator.platform);
-
-// --- Pieces --------------------------------------------------------------------------------------------
 
 function MemberInitials({ initials }: { initials: string }) {
   return (
@@ -97,7 +94,7 @@ function ReviewProgress({ status }: { status: ReviewStatus }) {
         {[1, 2, 3].map((n) => (
           <span
             key={n}
-            className={`h-1 flex-1 rounded-full ${n <= step ? STATUS_BAR[status] : 'bg-line'}`}
+            className={`h-1 flex-1 rounded-full ${n <= step ? REVIEW_STATUS_DOTS[status] : 'bg-line'}`}
           />
         ))}
       </div>
@@ -140,7 +137,6 @@ function StatCard({
   );
 }
 
-/** The Total card's bar: each status's share of the dossiers. */
 function StatusShare({ counts, total }: { counts: Record<ReviewStatus, number>; total: number }) {
   return (
     <div
@@ -151,7 +147,7 @@ function StatusShare({ counts, total }: { counts: Record<ReviewStatus, number>; 
         REVIEW_STATUSES.filter((s) => counts[s] > 0).map((s) => (
           <span
             key={s}
-            className={STATUS_BAR[s]}
+            className={REVIEW_STATUS_DOTS[s]}
             style={{ width: `${String((counts[s] / total) * 100)}%` }}
           />
         ))}
@@ -159,16 +155,14 @@ function StatusShare({ counts, total }: { counts: Record<ReviewStatus, number>; 
   );
 }
 
-/** A row's "⋮" menu. Links only, so nothing is changed from the list without opening the dossier. */
 function RowMenu({ dossier, canEdit }: { dossier: DossierSummary; canEdit: boolean }) {
-  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    const onPointer = (event: MouseEvent) => {
+    const onPointer = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
@@ -177,10 +171,10 @@ function RowMenu({ dossier, canEdit }: { dossier: DossierSummary; canEdit: boole
         buttonRef.current?.focus();
       }
     };
-    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('pointerdown', onPointer);
     document.addEventListener('keydown', onKey);
     return () => {
-      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('pointerdown', onPointer);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);
@@ -193,37 +187,34 @@ function RowMenu({ dossier, canEdit }: { dossier: DossierSummary; canEdit: boole
     { label: 'Review history', to: `${base}?tab=review` },
   ];
 
+  const closeOnFocusOut = (e: FocusEvent<HTMLDivElement>) => {
+    if (e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget))
+      setOpen(false);
+  };
+
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative" onBlur={closeOnFocusOut}>
       <button
         ref={buttonRef}
         type="button"
-        aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`More actions for ${dossier.member.name}`}
         onClick={() => setOpen((o) => !o)}
-        className="grid size-9 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-navy focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none"
+        className="grid size-9 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-navy focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
       >
         <MoreVerticalIcon className="size-[18px]" />
       </button>
       {open && (
-        <div
-          role="menu"
-          className="absolute top-full right-0 z-20 mt-1.5 w-48 animate-fade-in rounded-xl border border-line bg-white p-1.5 shadow-elevated"
-        >
+        <div className="absolute top-full right-0 z-20 mt-1.5 w-48 animate-fade-in rounded-xl border border-line bg-white p-1.5 shadow-elevated">
           {items.map((item) => (
-            <button
+            <Link
               key={item.label}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                void navigate(item.to);
-              }}
-              className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-navy transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:outline-none"
+              to={item.to}
+              onClick={() => setOpen(false)}
+              className="block w-full cursor-pointer rounded-lg px-3 py-2 text-left text-[13px] font-semibold text-navy transition-colors hover:bg-paper focus-visible:bg-paper focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none focus-visible:ring-inset"
             >
               {item.label}
-            </button>
+            </Link>
           ))}
         </div>
       )}
@@ -242,7 +233,7 @@ function DossierRow({ dossier, canEdit }: { dossier: DossierSummary; canEdit: bo
     >
       <Link
         to={href}
-        className="flex min-w-0 items-center gap-3 rounded-lg pr-24 focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none md:pr-0"
+        className="flex min-w-0 items-center gap-3 rounded-lg pr-24 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none md:pr-0"
       >
         <MemberInitials initials={member.initials} />
         <span className="min-w-0">
@@ -276,7 +267,7 @@ function DossierRow({ dossier, canEdit }: { dossier: DossierSummary; canEdit: bo
         <Link
           to={href}
           aria-label={`Open ${member.name}’s dossier`}
-          className="grid size-9 place-items-center rounded-lg border border-line bg-white text-navy shadow-card transition-colors group-hover:border-navy group-hover:bg-navy group-hover:text-white focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none"
+          className="grid size-9 place-items-center rounded-lg border border-line bg-white text-navy shadow-card transition-colors group-hover:border-navy group-hover:bg-navy group-hover:text-white focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           <ArrowUpRightIcon className="size-4" />
         </Link>
@@ -300,7 +291,6 @@ function DossierTable({
   const [sort, setSort] = useState<SortKey>('updated');
   const searchRef = useRef<HTMLInputElement>(null);
 
-  // ⌘K / Ctrl+K jumps to the search.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
@@ -391,7 +381,7 @@ function DossierTable({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => setStatus(f.id)}
-                  className={`shrink-0 cursor-pointer rounded-lg px-3.5 py-2 text-[13px] whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none ${
+                  className={`shrink-0 cursor-pointer rounded-lg px-3.5 py-2 text-[13px] whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none ${
                     selected
                       ? 'bg-white font-semibold text-navy shadow-card'
                       : 'font-medium text-muted hover:text-navy'
@@ -481,12 +471,8 @@ function DossierTable({
   );
 }
 
-// --- Page ----------------------------------------------------------------------------------------------
-
-export function DossiersPage() {
-  const access = useDossierAccess();
+function DossierList({ canEdit }: { canEdit: boolean }) {
   const [archived, setArchived] = useState(false);
-  // Both lists at once, so each tab shows its count.
   const fetchDossiers = useCallback(
     () =>
       Promise.all([listDossiers(), listDossiers({ archived: true })]).then(
@@ -494,9 +480,7 @@ export function DossiersPage() {
       ),
     [],
   );
-  const { loaded, reload } = useLoad(fetchDossiers);
-
-  if (!access.canView) return <DossierNotAvailable reason="no-access" />;
+  const { loaded, reload } = useLoad(fetchDossiers, describeDossierError);
 
   const shown =
     loaded.state === 'ready' ? (archived ? loaded.data.archived : loaded.data.active) : [];
@@ -516,16 +500,13 @@ export function DossiersPage() {
 
   return (
     <section>
-      {/* Header band: white edge to edge; the list below sits on the page background. It is widened with
-          box-shadows, which paint past the edges without making the page wider (no horizontal scroll); the
-          second shadow, 1px lower, is the line under the band. */}
       <div className="bg-white pt-1 shadow-[0_0_0_100vmax_#fff,0_1px_0_100vmax_var(--color-line)] [clip-path:inset(0_-100vmax_-1px)] lg:-mt-10 lg:pt-10">
         <nav aria-label="Breadcrumb" className="text-[13px]">
           <ol className="flex items-center gap-1.5 text-muted">
             <li>
               <Link
                 to="/"
-                className="rounded transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none"
+                className="rounded transition-colors hover:text-navy focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
               >
                 Workspace
               </Link>
@@ -553,7 +534,7 @@ export function DossiersPage() {
               and full edit history.
             </p>
           </div>
-          {access.canEdit && !archived && (
+          {canEdit && !archived && (
             <Link to="/dossiers/new" className={`${PRIMARY_LINK_CLASS} sm:shrink-0`}>
               <PlusIcon className="size-4" />
               New dossier
@@ -561,18 +542,25 @@ export function DossiersPage() {
           )}
         </header>
 
-        <div role="tablist" aria-label="Show dossiers" className="mt-7 flex gap-7">
+        <div
+          role="tablist"
+          aria-label="Show dossiers"
+          onKeyDown={moveTabFocus}
+          className="mt-7 flex gap-7"
+        >
           {tabs.map((tab) => {
             const selected = tab.archived === archived;
             return (
               <button
                 key={tab.label}
+                id={tab.archived ? 'dossiers-tab-archived' : 'dossiers-tab-active'}
                 type="button"
                 role="tab"
                 aria-selected={selected}
                 aria-controls="dossiers-panel"
+                tabIndex={selected ? 0 : -1}
                 onClick={() => setArchived(tab.archived)}
-                className={`flex cursor-pointer items-center gap-2 border-b-2 pb-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none ${
+                className={`flex cursor-pointer items-center gap-2 border-b-2 pb-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none ${
                   selected
                     ? 'border-gold font-semibold text-navy'
                     : 'border-transparent font-medium text-muted hover:text-navy'
@@ -594,8 +582,13 @@ export function DossiersPage() {
         </div>
       </div>
 
-      <div id="dossiers-panel" role="tabpanel" className="space-y-6 pt-8">
-        {!access.canEdit && (
+      <div
+        id="dossiers-panel"
+        role="tabpanel"
+        aria-labelledby={archived ? 'dossiers-tab-archived' : 'dossiers-tab-active'}
+        className="space-y-6 pt-8"
+      >
+        {!canEdit && (
           <Callout title="View only">
             You can read every dossier and its history. Editing needs the Principal’s permission.
           </Callout>
@@ -613,11 +606,18 @@ export function DossiersPage() {
           <DossierTable
             key={String(archived)}
             dossiers={shown}
-            canEdit={access.canEdit}
+            canEdit={canEdit}
             archived={archived}
           />
         )}
       </div>
     </section>
   );
+}
+
+export function DossiersPage() {
+  const access = useDossierAccess();
+
+  if (!access.canView) return <DossierNotAvailable reason="no-access" />;
+  return <DossierList canEdit={access.canEdit} />;
 }

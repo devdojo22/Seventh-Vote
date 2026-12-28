@@ -1,11 +1,9 @@
-// The Council Session PDF brief. Laid out like the results page (features/session/results/*), section by
-// section and in the same order, using the same copy, colours and type families.
 import { Document, Page, Path, Svg, Text, View } from '@react-pdf/renderer';
 import type { ReactNode } from 'react';
-import { formatDateTime } from '@/features/dossiers/dossier-format';
 import type { ResultNotice, ResultNoticeKind } from '@/features/session/results/result-notices';
 import type { SimulationAnswer } from '@/features/simulation/simulation-api';
 import { NOT_A_QUOTE, NOTHING_IN_EVIDENCE } from '@/features/simulation/simulation-text';
+import { formatDateTime } from '@/lib/date-format';
 import type { OutcomeTone, ProjectedOutcome } from '@/lib/simulation/session-summary';
 import type { StanceLabel } from '@/types/simulation';
 import {
@@ -624,30 +622,24 @@ function RankedRow({
   );
 }
 
-function groupNames(names: readonly string[]): ReactNode {
-  return names.map((label) => {
-    const match = /^(.*) \((absent|recused)\)$/.exec(label);
-    return (
-      <Text
-        key={label}
-        style={{
-          fontSize: SIZE.body,
-          color: COLORS.navy,
-          lineHeight: absoluteLineHeight({ fontSize: SIZE.body }),
-        }}
-      >
-        {pdfText(match?.[1] ?? label)}
-        {match && <Text style={{ color: COLORS.muted }}>{` · ${match[2] ?? ''}`}</Text>}
-      </Text>
-    );
-  });
+function groupNames(names: ReportWhip['groups'][number]['names']): ReactNode {
+  return names.map(({ name, note }) => (
+    <Text
+      key={note ? `${name} (${note})` : name}
+      style={{
+        fontSize: SIZE.body,
+        color: COLORS.navy,
+        lineHeight: absoluteLineHeight({ fontSize: SIZE.body }),
+      }}
+    >
+      {pdfText(name)}
+      {note && <Text style={{ color: COLORS.muted }}>{` · ${note}`}</Text>}
+    </Text>
+  ));
 }
 
 function WhipSection({ whip }: { whip: ReportWhip }) {
   const dot = (stance: StanceLabel | null) => (stance ? STANCE_COLORS[stance].bar : NOT_VOTING_BAR);
-  // A fragment, not one unbreakable block: with a long list the section is taller than a page, and the renderer then
-  // squeezes the whole page to fit, so boxes overlap. The parts that must stay whole say so themselves, and the heading
-  // keeps itself with the card through minPresenceAhead, which needs the page break before it that a wrapper would hide.
   return (
     <>
       <SectionHeading title="Whip count" note="Server count against the workspace threshold" />
@@ -785,7 +777,6 @@ function PivotalSection({ pivotal }: { pivotal: NonNullable<SessionReport['pivot
       first={i === 0}
     />
   );
-  // Rows break across pages one whole row at a time; the column header stays with the first (see WhipSection).
   return (
     <>
       <SectionHeading title="Who is pivotal?" note="One-member threshold test" />
@@ -854,7 +845,6 @@ function PivotalSection({ pivotal }: { pivotal: NonNullable<SessionReport['pivot
 }
 
 function ObjectorsSection({ report }: { report: SessionReport }) {
-  // Rows break across pages one whole row at a time (see WhipSection).
   return (
     <>
       <SectionHeading title="Who might object?" note="Consent lens" />
@@ -1021,8 +1011,6 @@ function MemberCard({ member }: { member: ReportMember }) {
 }
 
 function MemberReads({ report }: { report: SessionReport }) {
-  // The heading keeps itself with the first card through its own minPresenceAhead. Grouping the two in one unbreakable
-  // block clipped the first member's read whenever heading and card together were taller than the room left.
   return (
     <View>
       <SectionHeading

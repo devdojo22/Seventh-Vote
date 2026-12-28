@@ -15,7 +15,7 @@ import {
   retrySession,
   runSession,
   sessionOutcome,
-  type SessionOutcome,
+  type SessionRunResult,
   type SimulationFailure,
 } from '@/features/simulation/simulation-api';
 import { isRetryNotAvailable } from '@/features/simulation/simulation-errors';
@@ -50,7 +50,6 @@ export interface PendingSession {
   message: string;
 }
 
-/** The failed members a retry can ask again: not those whose dossier version is gone. */
 export function retryableFailures(failures: readonly SimulationFailure[]): SimulationFailure[] {
   return failures.filter((failure) => failure.code !== 'version_unavailable');
 }
@@ -68,6 +67,7 @@ interface SessionState {
   result: SessionResult | null;
   pending: PendingSession | null;
   completedRuns: number;
+  restoredRuns: number;
   status: SessionStatus;
   comparison: SessionComparison | null;
   comparisonStatus: ComparisonStatus;
@@ -90,6 +90,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
   result: null,
   pending: null,
   completedRuns: 0,
+  restoredRuns: 0,
   status: IDLE,
   comparison: null,
   comparisonStatus: IDLE,
@@ -106,7 +107,6 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
     simulations.abort();
     lastRequest = 'run';
     const resolved = { ...input, actionType: rule.id };
-    // A kept partial run on another agenda stays kept, but is no longer shown (shownPending).
     set({ input: resolved, status: { state: 'loading', memberCount: present.length } });
     await settle(
       (signal) =>
@@ -129,7 +129,6 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
     if (!pending) return;
     simulations.abort();
     lastRequest = 'pending';
-    // 0 when every member answered and only the vote is counted again.
     set({ status: { state: 'loading', memberCount: retryableFailures(pending.failures).length } });
     await settle(
       async (signal) => {
@@ -138,7 +137,7 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
         } catch (error) {
           if (!isRetryNotAvailable(error)) throw error;
           const run = await getSimulation(pending.runId, { signal });
-          if (run.status === 'running') throw error; // the server's message says to wait for it
+          if (run.status === 'running') throw error;
           if (run.status === 'failed') throw new RunEnded(error.message);
           return sessionOutcome(run);
         }
@@ -152,8 +151,8 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
     if (pending || result || status.state === 'loading') return;
     const kept = loadPendingSession(pendingOwner());
     if (!kept) return;
-    lastRequest = 'pending'; // an error's Retry goes to this run, not a new one
-    set({ input: kept.input, pending: kept });
+    lastRequest = 'pending';
+    set((s) => ({ input: kept.input, pending: kept, restoredRuns: s.restoredRuns + 1 }));
     await simulations.run(
       async (signal) => {
         const run = await getSimulation(kept.runId, { signal });
@@ -175,8 +174,6 @@ export const useSessionStore = create<SessionState>()((set, get) => ({
             set({ input: null, pending: null });
             return;
           }
-          // A run that can't be finished, or that came back unreadable, is dropped with its reason; any other
-          // error (the network) keeps it, and says so: its Retry asks again.
           if (error instanceof ResponseContractError) dropPending();
           failed(error);
         },
@@ -231,12 +228,11 @@ function pendingOwner(): PendingOwner | null {
 }
 
 interface CheckedOutcome {
-  outcome: SessionOutcome;
+  outcome: SessionRunResult;
   analysis: SessionAnalysis | null;
 }
 
-/** Checks a counted run has an answer from every member in `present` (those pitched) and builds its analysis. */
-function checked(outcome: SessionOutcome, present: readonly string[]): CheckedOutcome {
+function checked(outcome: SessionRunResult, present: readonly string[]): CheckedOutcome {
   if (outcome.state === 'partial') return { outcome, analysis: null };
   const answered = new Set(outcome.run.answers.map(answerMemberId));
   if (!present.every((id) => answered.has(id))) {
@@ -278,7 +274,7 @@ function apply(
 }
 
 async function settle(
-  request: (signal: AbortSignal) => Promise<SessionOutcome>,
+  request: (signal: AbortSignal) => Promise<SessionRunResult>,
   input: SessionInput,
   present: readonly string[],
 ): Promise<void> {
@@ -290,7 +286,6 @@ async function settle(
   });
 }
 
-/** The partial run can't be finished any more (the server ended it): it is dropped, with the server's reason. */
 class RunEnded extends Error {
   override readonly name = 'RunEnded';
 }
@@ -311,8 +306,6 @@ function failed(error: unknown): void {
   useSessionStore.setState({ status: simulationErrorStatus(error) });
 }
 
-/** The kept partial run, while the page holds its agenda: a later run on another agenda hides it (it stays kept,
- * and comes back with its agenda after a reload). */
 export function shownPending(
   state: Pick<SessionState, 'pending' | 'input'>,
 ): PendingSession | null {
@@ -321,7 +314,6 @@ export function shownPending(
   return !input || canonical(input) === canonical(pending.input) ? pending : null;
 }
 
-/** JSON with object keys sorted, to compare two inputs whatever order their keys were set in. */
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (typeof value === 'object' && value !== null) {

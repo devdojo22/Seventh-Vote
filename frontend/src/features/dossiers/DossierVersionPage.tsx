@@ -1,28 +1,34 @@
 import { useCallback } from 'react';
 import { Link, useParams } from 'react-router';
+import { BackLink } from '@/components/BackLink';
 import { PageHeader } from '@/components/PageHeader';
 import { Callout } from '@/components/ui/Callout';
 import { Loader } from '@/components/ui/Loader';
+import { LoadError } from '@/components/ui/LoadError';
 import { SectionHeading } from '@/components/ui/SectionHeading';
 import { ApiError } from '@/lib/api/http';
+import { formatDateTime } from '@/lib/date-format';
+import { useLoad } from '@/lib/use-load';
 import { getDossier, getVersion } from './dossier-api';
 import { ReviewStatusBadge, VersionBadge } from './DossierBadges';
 import { DossierContentView } from './DossierContentView';
-import { VersionNotFoundError } from './dossier-errors';
-import { formatDateTime } from './dossier-format';
-import { BackLink, DossierNotAvailable, LoadError } from './DossierStates';
+import { describeDossierError, VersionNotFoundError } from './dossier-errors';
+import { DossierNotAvailable } from './DossierStates';
 import { EvidenceTab } from './EvidenceList';
 import { useAuthorName, useDossierAccess } from './use-dossier-access';
-import { useLoad } from './use-load';
 
 function parseVersionNo(raw: string): number | null {
   return /^[1-9][0-9]*$/.test(raw) ? Number(raw) : null;
 }
 
-export function DossierVersionPage() {
-  const { dossierId = '', versionNumber = '' } = useParams();
+function DossierVersionView({
+  dossierId,
+  versionNumber,
+}: {
+  dossierId: string;
+  versionNumber: string;
+}) {
   const versionNo = parseVersionNo(versionNumber);
-  const access = useDossierAccess();
   const authorName = useAuthorName();
   const fetchVersion = useCallback(async () => {
     if (versionNo === null) throw new VersionNotFoundError(versionNumber);
@@ -39,10 +45,9 @@ export function DossierVersionPage() {
       throw error;
     }
   }, [dossierId, versionNo, versionNumber]);
-  const { loaded, reload } = useLoad(fetchVersion);
+  const { loaded, reload } = useLoad(fetchVersion, describeDossierError);
   const historyLink = `/dossiers/${dossierId}?tab=versions`;
 
-  if (!access.canView) return <DossierNotAvailable reason="no-access" />;
   if (loaded.state === 'loading') return <Loader label="Loading version…" />;
   if (loaded.state === 'error') {
     return (
@@ -93,4 +98,12 @@ export function DossierVersionPage() {
       </div>
     </section>
   );
+}
+
+export function DossierVersionPage() {
+  const { dossierId = '', versionNumber = '' } = useParams();
+  const access = useDossierAccess();
+
+  if (!access.canView) return <DossierNotAvailable reason="no-access" />;
+  return <DossierVersionView dossierId={dossierId} versionNumber={versionNumber} />;
 }

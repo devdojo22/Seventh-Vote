@@ -1,25 +1,35 @@
 import { create } from 'zustand';
 import type { MemberId } from '@/types/member';
 
-const TOAST_DURATION_MS = 1800;
+export type ToastTone = 'success' | 'error';
+
+export interface ToastMessage {
+  message: string;
+  tone: ToastTone;
+}
+
+const TOAST_DURATION_MS: Record<ToastTone, number> = { success: 1800, error: 6000 };
 
 let toastTimer: number | undefined;
 
 interface AppState {
-  toast: string | null;
+  toast: ToastMessage | null;
   openMemberId: MemberId | null;
-  showToast: (message: string) => void;
+  showToast: (message: string, tone?: ToastTone) => void;
   openMember: (id: MemberId) => void;
   closeMember: () => void;
 }
 
-export const useAppStore = create<AppState>()((set) => ({
+export const useAppStore = create<AppState>()((set, get) => ({
   toast: null,
   openMemberId: null,
-  showToast: (message) => {
+  showToast: (message, tone = 'success') => {
     window.clearTimeout(toastTimer);
-    set({ toast: message });
-    toastTimer = window.setTimeout(() => set({ toast: null }), TOAST_DURATION_MS);
+    const toast = { message, tone };
+    set({ toast });
+    toastTimer = window.setTimeout(() => {
+      if (get().toast === toast) set({ toast: null });
+    }, TOAST_DURATION_MS[tone]);
   },
   openMember: (id) => set({ openMemberId: id }),
   closeMember: () => set({ openMemberId: null }),

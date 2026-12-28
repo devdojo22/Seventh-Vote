@@ -179,7 +179,6 @@ export function ComparisonPanel({ analysis }: { analysis: SessionAnalysis }) {
                   options={VOTE_OPTIONS}
                   value={votes[row.member.uuid] ?? ''}
                   onChange={(vote) => setVote(row.member.uuid, vote)}
-                  aria-invalid={votes[row.member.uuid] === ''}
                 />
               </li>
             ))}

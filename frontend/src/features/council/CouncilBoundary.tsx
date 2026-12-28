@@ -1,9 +1,9 @@
 import { Link, Outlet } from 'react-router';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PRIMARY_LINK_CLASS } from '@/components/ui/link-classes';
 import { Loader } from '@/components/ui/Loader';
-import { LoadError } from '@/features/dossiers/DossierStates';
-import { PRIMARY_LINK_CLASS } from '@/features/dossiers/link-classes';
+import { LoadError } from '@/components/ui/LoadError';
 import { useCurrentUser } from '@/stores/auth-session-store';
 import { useCouncilStore } from '@/stores/council-store';
 

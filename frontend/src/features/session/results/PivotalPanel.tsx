@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Meter } from '@/components/ui/Meter';
 import { NOTHING_IN_EVIDENCE } from '@/features/simulation/simulation-text';
-import { pivotalCopy, pivotalFootnote } from '@/lib/simulation/session-summary';
+import { isMovable, pivotalCopy, pivotalFootnote } from '@/lib/simulation/session-summary';
 import type { SessionAnalysis } from '@/types/simulation';
 
 const ROW_GRID = 'md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)] md:gap-5';
@@ -55,7 +55,7 @@ export function PivotalPanel({ analysis }: { analysis: SessionAnalysis }) {
           </div>
           <ol className="divide-y divide-line2">
             {pivot.candidates.map(({ row, priority }, i) => {
-              const movable = row.stance !== null && !row.stance.startsWith('Strong');
+              const movable = isMovable(row.stance);
               return (
                 <li
                   key={row.member.id}

@@ -4,13 +4,14 @@ import { Badge } from '@/components/ui/Badge';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Loader } from '@/components/ui/Loader';
 import { AlertIcon, SourceDocIcon } from '@/components/ui/icons';
+import { LoadError } from '@/components/ui/LoadError';
 import { EVIDENCE_KIND_LABELS, RECORD_OUTCOME_LABELS } from '@/data/dossier-options';
 import { isHttpUrl } from '@/lib/url';
+import { useLoad } from '@/lib/use-load';
 import { EVIDENCE_KINDS } from '@/types/dossier';
 import { getEvidence, type EvidenceItem } from './dossier-api';
+import { describeDossierError } from './dossier-errors';
 import { issueLabel, recordDate } from './dossier-format';
-import { LoadError } from './DossierStates';
-import { useLoad } from './use-load';
 
 function hostOf(url: string): string {
   try {
@@ -57,13 +58,12 @@ function describe(item: EvidenceItem): { key: string; reference: string; excerpt
   }
 }
 
-/** Loads and lists the evidence of one version (the current one when `versionNo` is omitted). */
 export function EvidenceTab({ dossierId, versionNo }: { dossierId: string; versionNo?: number }) {
   const fetchEvidence = useCallback(
     () => getEvidence(dossierId, versionNo),
     [dossierId, versionNo],
   );
-  const { loaded, reload } = useLoad(fetchEvidence);
+  const { loaded, reload } = useLoad(fetchEvidence, describeDossierError);
   if (loaded.state === 'loading') return <Loader label="Loading evidence…" />;
   if (loaded.state === 'error') {
     return (
@@ -73,7 +73,6 @@ export function EvidenceTab({ dossierId, versionNo }: { dossierId: string; versi
   return <EvidenceList items={loaded.data} />;
 }
 
-/** The sources one version cites, grouped by the dossier section that cites them. */
 export function EvidenceList({ items }: { items: EvidenceItem[] }) {
   if (items.length === 0) {
     return <EmptyState title="No evidence yet">This version cites no sources.</EmptyState>;

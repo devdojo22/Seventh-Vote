@@ -1,5 +1,6 @@
 import type { FieldPath } from 'react-hook-form';
 import { z } from 'zod';
+import { serverValidationIssues } from '@/lib/api/validation-issues';
 import { isHttpUrl } from '@/lib/url';
 import {
   DATE_PRECISIONS,
@@ -9,6 +10,7 @@ import {
   STANCE_LABELS,
 } from '@/types/dossier';
 import type { DossierContent, DossierContentInput } from './dossier-api';
+import { currentVersionFromConflict } from './dossier-errors';
 
 export const CHANGE_NOTE_MAX = LIMIT.changeNote;
 
@@ -16,7 +18,6 @@ const tooLong = (max: number) => `Use at most ${max.toLocaleString('en-US')} cha
 const text = (max: number) => z.string().trim().max(max, tooLong(max));
 const required = (message: string, max: number) =>
   z.string().trim().min(1, message).max(max, tooLong(max));
-/** A repeated section, capped like the API; the editor also stops offering "Add" at the cap. */
 const list = <T extends z.ZodType>(item: T, max: number) =>
   z.array(item).max(max, `Keep at most ${String(max)} entries.`);
 const sourceUrl = text(LIMIT.sourceUrl).refine(
@@ -167,7 +168,6 @@ export function fromFormValues(v: DossierFormValues): DossierContentInput {
     keyRecords: v.keyRecords.map(({ lineageId, ...r }) => ({
       ...r,
       date: r.date === '' ? null : r.date,
-      // Sent back unchanged so the record keeps its identity across versions (M4 citations).
       ...(lineageId ? { lineageId } : {}),
     })),
     voiceEvidence: {
@@ -208,6 +208,21 @@ export function toFormField(path: string[]): FieldPath<DossierFormValues> | null
   }
   const name = parts.join('.');
   return isFormField(name) ? name : null;
+}
+
+export interface SaveFailure {
+  fields: { field: FieldPath<DossierFormValues>; message: string }[];
+  newerVersion: number | null;
+}
+
+export function saveFailure(error: unknown): SaveFailure {
+  return {
+    fields: serverValidationIssues(error).flatMap(({ path, message }) => {
+      const field = toFormField(path);
+      return field ? [{ field, message }] : [];
+    }),
+    newerVersion: currentVersionFromConflict(error),
+  };
 }
 
 export function sameContent(a: DossierContentInput, b: DossierContentInput): boolean {

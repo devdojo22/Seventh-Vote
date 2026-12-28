@@ -78,7 +78,7 @@ export function KeyRecordTimeline({ records }: { records: KeyVote[] }) {
                       target="_blank"
                       rel="noopener noreferrer"
                       title={record.source_name}
-                      className="inline-flex items-center gap-1 border-b border-gold pb-0.5 font-bold text-navy transition-colors hover:text-gold focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none"
+                      className="inline-flex items-center gap-1 border-b border-gold pb-0.5 font-bold text-navy transition-colors hover:text-gold focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
                     >
                       View source
                       <ArrowUpRightIcon className="size-3" />

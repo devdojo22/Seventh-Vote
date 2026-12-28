@@ -10,12 +10,13 @@ import { Callout } from '@/components/ui/Callout';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Field } from '@/components/ui/Field';
+import { ErrorMessage, Field } from '@/components/ui/Field';
 import { IconInput } from '@/components/ui/IconInput';
 import { Loader } from '@/components/ui/Loader';
 import { MailIcon } from '@/components/ui/icons';
 import { Modal } from '@/components/ui/Modal';
 import { ApiError } from '@/lib/api/http';
+import { formatLocalDate } from '@/lib/date-format';
 import { useAppStore } from '@/stores/app-store';
 import { emailAddress } from '@/features/auth/auth-schema';
 import { useCurrentUser } from '@/stores/auth-session-store';
@@ -31,12 +32,12 @@ import {
   type Member,
 } from './access-api';
 import { describeAccessError } from './access-errors';
-import { formatDate, ROLE_LABELS } from './access-labels';
+import { ROLE_LABELS } from './access-labels';
 import { RoleBadge, SeatStatusBadge } from './AccessBadges';
 import { describeSeats, overLimitExplanation } from './affiliate-seats';
 
 const SMALL_BUTTON_CLASS =
-  'cursor-pointer rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-navy shadow-card transition-colors hover:border-navy/25 hover:bg-paper focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
+  'cursor-pointer rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-semibold text-navy shadow-card transition-colors hover:border-navy/25 hover:bg-paper focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
 const inviteSchema = z.object({
   email: emailAddress('Enter an email address.'),
@@ -164,11 +165,7 @@ function InviteForm({
           >
             {isSubmitting ? 'Sending…' : 'Send invitation'}
           </Button>
-          {error && (
-            <p role="alert" className="text-xs font-semibold text-brick">
-              {error}
-            </p>
-          )}
+          <ErrorMessage message={error} />
         </div>
       </form>
     </Card>
@@ -179,13 +176,25 @@ function RemoveMemberDialog({
   member,
   onCancel,
   onConfirm,
-  busy,
 }: {
   member: Member;
   onCancel: () => void;
-  onConfirm: () => void;
-  busy: boolean;
+  onConfirm: () => Promise<void>;
 }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const confirm = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await onConfirm();
+    } catch (caught) {
+      setError(describeAccessError(caught));
+      setBusy(false);
+    }
+  };
+
   return (
     <Modal labelledBy="remove-member-title" onClose={onCancel}>
       <div className="grid gap-4 p-5 sm:p-6">
@@ -196,11 +205,12 @@ function RemoveMemberDialog({
           They lose access to this workspace immediately and are signed out of it. Their account and
           any other workspaces are not affected. You can invite them again later.
         </p>
+        <ErrorMessage message={error} />
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onCancel} data-autofocus>
             Cancel
           </Button>
-          <Button onClick={onConfirm} disabled={busy} aria-busy={busy}>
+          <Button onClick={() => void confirm()} disabled={busy} aria-busy={busy}>
             {busy ? 'Removing…' : 'Remove from workspace'}
           </Button>
         </div>
@@ -209,10 +219,6 @@ function RemoveMemberDialog({
   );
 }
 
-/**
- * Member management for one workspace: its Principal, or a super-admin. The server decides who may load
- * or change anything here; the checks below only avoid showing controls that would be refused.
- */
 export function MembersPage() {
   const { workspaceId = '' } = useParams();
   const user = useCurrentUser();
@@ -257,6 +263,14 @@ export function MembersPage() {
   };
 
   const closeRemove = useCallback(() => setRemoving(null), []);
+
+  const removeSelected = async (member: Member) => {
+    setActionError(null);
+    await removeMember(workspaceId, member.userId);
+    showToast('Member removed');
+    load();
+    closeRemove();
+  };
 
   const header = (
     <PageHeader
@@ -335,7 +349,7 @@ export function MembersPage() {
                             <RoleBadge role={member.role} />
                           </div>
                           <div className="truncate text-xs text-muted">
-                            {member.email} · joined {formatDate(member.joinedAt.slice(0, 10))}
+                            {member.email} · joined {formatLocalDate(member.joinedAt)}
                           </div>
                         </div>
                       </div>
@@ -405,7 +419,7 @@ export function MembersPage() {
                           {ROLE_LABELS[invitation.role]}
                           {invitation.canEditDossiers ? ' · may edit dossiers' : ''}
                           {invitation.canApproveDossiers ? ' · may approve dossiers' : ''} · expires{' '}
-                          {formatDate(invitation.expiresAt.slice(0, 10))}
+                          {formatLocalDate(invitation.expiresAt)}
                         </div>
                       </div>
                       <button
@@ -434,15 +448,8 @@ export function MembersPage() {
       {removing && (
         <RemoveMemberDialog
           member={removing}
-          busy={pending !== null}
           onCancel={closeRemove}
-          onConfirm={() =>
-            void run(
-              `remove:${removing.userId}`,
-              () => removeMember(workspaceId, removing.userId),
-              'Member removed',
-            ).then(closeRemove)
-          }
+          onConfirm={() => removeSelected(removing)}
         />
       )}
     </section>

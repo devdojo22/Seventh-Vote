@@ -75,7 +75,7 @@ export function ResultNotices({ notices }: { notices: ResultNotice[] }) {
               {notice.kind === 'drafts' && canReviewDrafts && (
                 <Link
                   to={DOSSIERS_PATH}
-                  className="mt-3 inline-block border-b border-gold pb-0.5 text-[13px] font-bold text-navy transition-colors hover:text-gold focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none"
+                  className="mt-3 inline-block border-b border-gold pb-0.5 text-[13px] font-bold text-navy transition-colors hover:text-gold focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
                 >
                   Review drafts
                 </Link>

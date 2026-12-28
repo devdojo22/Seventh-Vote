@@ -66,6 +66,10 @@ describe('describeSimulationError', () => {
       'Something went wrong. Please try again in a moment.',
     );
   });
+
+  it('reports a missing run with the server’s message, not as a missing dossier', () => {
+    expect(describeSimulationError(new ApiError(404, 'Not found.'))).toBe('Not found.');
+  });
 });
 
 const creditsGone = new ApiError(

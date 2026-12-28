@@ -1,3 +1,4 @@
+import { formatCalendarDate } from '@/lib/date-format';
 import type { CouncilOfficer } from '@/types/council';
 
 
@@ -95,19 +96,15 @@ export function sortTerms(terms: readonly OfficerTerm[]): OfficerTerm[] {
   );
 }
 
-const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-export function formatDate(iso: string): string {
-  return DATE_FORMAT.format(new Date(`${iso}T00:00:00Z`));
+export function formatTerm(term: OfficerTerm): string {
+  const start = term.start ? formatCalendarDate(term.start) : 'Start not recorded';
+  const end = term.end ? formatCalendarDate(term.end) : 'no end date';
+  return `${start} – ${end}`;
 }
 
-export function formatTerm(term: OfficerTerm): string {
-  const start = term.start ? formatDate(term.start) : 'Start not recorded';
-  const end = term.end ? formatDate(term.end) : 'no end date';
-  return `${start} – ${end}`;
+export function canShowOfficersFor(
+  pageWorkspaceId: string,
+  activeWorkspaceId: string | null,
+): boolean {
+  return activeWorkspaceId !== null && pageWorkspaceId === activeWorkspaceId;
 }

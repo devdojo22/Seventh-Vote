@@ -5,15 +5,14 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Field } from '@/components/ui/Field';
-import { ArrowLeftIcon } from '@/components/ui/icons';
 import { describedBy } from '@/lib/aria';
 import {
   AuthHeading,
   AuthNotice,
+  BackToSignInLink,
   PasswordInput,
   PRIMARY_LINK_CLASS,
   Spinner,
-  TEXT_LINK_CLASS,
   type AuthNoticeContent,
 } from './AuthControls';
 import { resetPassword } from './auth-api';
@@ -127,12 +126,7 @@ export function ResetPasswordPage() {
         )}
       </Card>
 
-      <p className="mt-6 text-center text-sm">
-        <Link to="/login" className={`inline-flex items-center gap-1.5 ${TEXT_LINK_CLASS}`}>
-          <ArrowLeftIcon className="size-4" />
-          Back to sign in
-        </Link>
-      </p>
+      <BackToSignInLink />
     </section>
   );
 }

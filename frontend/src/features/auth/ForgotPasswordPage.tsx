@@ -1,18 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
 import { Callout } from '@/components/ui/Callout';
 import { Card } from '@/components/ui/Card';
 import { Field, LABEL_CLASS } from '@/components/ui/Field';
 import { IconInput } from '@/components/ui/IconInput';
-import { ArrowLeftIcon, MailIcon } from '@/components/ui/icons';
+import { MailIcon } from '@/components/ui/icons';
 import {
   AuthHeading,
   AuthNotice,
+  BackToSignInLink,
   Spinner,
-  TEXT_LINK_CLASS,
   type AuthNoticeContent,
 } from './AuthControls';
 import { requestPasswordReset } from './auth-api';
@@ -135,12 +135,7 @@ export function ForgotPasswordPage() {
         </form>
       </Card>
 
-      <p className="mt-6 text-center text-sm">
-        <Link to="/login" className={`inline-flex items-center gap-1.5 ${TEXT_LINK_CLASS}`}>
-          <ArrowLeftIcon className="size-4" />
-          Back to sign in
-        </Link>
-      </p>
+      <BackToSignInLink />
     </section>
   );
 }

@@ -3,7 +3,7 @@ import { useWorkspaceStore } from '@/stores/workspace-store';
 import type { Member } from '@/types/member';
 
 const OPTION_CLASS =
-  'cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none';
+  'cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2 focus-visible:outline-none';
 
 export const YOUR_CALL_BADGE_CLASS = 'border border-dashed border-gold/60 bg-amber-bg text-amber';
 

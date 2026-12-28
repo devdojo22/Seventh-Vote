@@ -1,6 +1,6 @@
 import { describeAccessError } from '@/features/access/access-errors';
-import { serverValidationIssues } from '@/features/dossiers/dossier-errors';
 import { ApiError, ResponseContractError } from '@/lib/api/http';
+import { serverValidationIssues } from '@/lib/api/validation-issues';
 
 export function isLlmNotConfigured(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'llm_not_configured';

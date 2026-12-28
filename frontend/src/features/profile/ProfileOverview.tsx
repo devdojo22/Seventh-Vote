@@ -3,9 +3,9 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { MailIcon, SignOutIcon } from '@/components/ui/icons';
 import { EmailStatusBadge, RoleBadge, SuperAdminBadge } from '@/features/access/AccessBadges';
-import { formatDate } from '@/features/access/access-labels';
 import { displayName, type CurrentUser } from '@/features/auth/auth-api';
 import { useSignOut } from '@/features/auth/use-sign-out';
+import { formatLocalDate } from '@/lib/date-format';
 import { ROLES, type Role } from '@/types/access';
 
 function distinctRoles(user: CurrentUser): Role[] {
@@ -30,9 +30,7 @@ export function ProfileOverview({ user }: { user: CurrentUser }) {
           ))}
           {user.isSuperAdmin && <SuperAdminBadge />}
           <EmailStatusBadge verified={user.emailVerifiedAt !== null} />
-          <span className="text-xs text-muted">
-            Member since {formatDate(user.createdAt.slice(0, 10))}
-          </span>
+          <span className="text-xs text-muted">Member since {formatLocalDate(user.createdAt)}</span>
         </div>
       </div>
       <Button

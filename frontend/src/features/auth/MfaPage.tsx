@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Card } from '@/components/ui/Card';
-import { ArrowLeftIcon } from '@/components/ui/icons';
 import { useVerificationChallengeStore } from '@/stores/verification-challenge-store';
 import {
   AuthHeading,
   AuthNotice,
+  BackToSignInLink,
   PRIMARY_LINK_CLASS,
-  TEXT_LINK_CLASS,
   type AuthNoticeContent,
 } from './AuthControls';
 import { verifyLoginMfa } from './auth-api';
+import { MFA_CODE_LENGTH } from './auth-schema';
 import { startSession } from './auth-session';
 import { EmailCodeForm } from './EmailCodeForm';
 import { readReturnTo } from './return-to';
@@ -43,7 +43,7 @@ export function MfaPage() {
       <AuthHeading
         eyebrow="Two-step verification"
         title="Verify your identity"
-        description="Your password was only the first step. Enter the 8-digit code we emailed you to finish signing in."
+        description={`Your password was only the first step. Enter the ${MFA_CODE_LENGTH}-digit code we emailed you to finish signing in.`}
       />
 
       <Card className="sm:p-7">
@@ -65,12 +65,7 @@ export function MfaPage() {
         )}
       </Card>
 
-      <p className="mt-6 text-center text-sm">
-        <Link to="/login" className={`inline-flex items-center gap-1.5 ${TEXT_LINK_CLASS}`}>
-          <ArrowLeftIcon className="size-4" />
-          Back to sign in
-        </Link>
-      </p>
+      <BackToSignInLink />
     </section>
   );
 }

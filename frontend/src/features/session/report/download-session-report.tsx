@@ -1,8 +1,8 @@
 import { pdf } from '@react-pdf/renderer';
-import { downloadBlob } from '@/lib/download';
+import { downloadBlob, reportFileName } from '@/lib/download';
 import { registerPdfFonts } from './pdf-fonts';
 import { SessionReportPdf } from './SessionReportPdf';
-import { reportFileName, type SessionReport } from './session-report';
+import type { SessionReport } from './session-report';
 
 export function renderSessionReport(report: SessionReport): Promise<Blob> {
   registerPdfFonts();

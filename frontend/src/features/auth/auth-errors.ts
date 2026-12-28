@@ -1,5 +1,6 @@
 import { ApiError, NetworkError } from '@/lib/api/http';
 import type { AuthNoticeContent } from './AuthControls';
+import { MFA_CODE_LENGTH } from './auth-schema';
 
 const INVITATION_FIELDS = ['firstName', 'lastName', 'password', 'confirmPassword'] as const;
 export type InvitationField = (typeof INVITATION_FIELDS)[number];
@@ -101,8 +102,7 @@ export function describeLoginError(error: unknown): AuthNoticeContent {
   return SERVER_NOTICE;
 }
 
-export const INVALID_CODE_MESSAGE =
-  'That code didn’t match. Check the 8-digit code in your latest email.';
+export const INVALID_CODE_MESSAGE = `That code didn’t match. Check the ${MFA_CODE_LENGTH}-digit code in your latest email.`;
 
 
 export type CodeErrorKind =

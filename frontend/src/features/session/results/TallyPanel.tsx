@@ -1,6 +1,17 @@
 import { Card } from '@/components/ui/Card';
-import { outcomeHeadline, outcomeText } from '@/lib/simulation/session-summary';
+import {
+  headlineTone,
+  outcomeHeadline,
+  outcomeText,
+  type HeadlineTone,
+} from '@/lib/simulation/session-summary';
 import type { SessionAnalysis } from '@/types/simulation';
+
+const HEADLINE_CLASSES: Record<HeadlineTone, string> = {
+  positive: 'text-pine',
+  negative: 'text-brick',
+  attention: 'text-amber',
+};
 
 export function TallyPanel({ analysis }: { analysis: SessionAnalysis }) {
   const { tally, outcome } = analysis;
@@ -10,13 +21,15 @@ export function TallyPanel({ analysis }: { analysis: SessionAnalysis }) {
     <Card padded={false} className="space-y-5 p-5 sm:p-8">
       <div className="flex flex-col items-start justify-between gap-1.5 sm:flex-row sm:items-baseline">
         {outcome === 'unreachable' || outcome === 'no_quorum' ? (
-          <strong className="font-display text-lg font-bold text-brick sm:text-xl">
+          <strong
+            className={`font-display text-lg font-bold sm:text-xl ${HEADLINE_CLASSES[headlineTone(analysis)]}`}
+          >
             {outcomeHeadline(analysis)}
           </strong>
         ) : (
           <>
             <strong
-              className={`font-display text-lg font-bold sm:text-xl ${analysis.evidenceGap.decisive ? 'text-amber' : outcome === 'met' ? 'text-pine' : 'text-brick'}`}
+              className={`font-display text-lg font-bold sm:text-xl ${HEADLINE_CLASSES[headlineTone(analysis)]}`}
             >
               {outcomeHeadline(analysis)}
             </strong>

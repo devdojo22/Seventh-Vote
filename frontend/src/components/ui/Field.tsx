@@ -13,6 +13,15 @@ export function FieldError({ id, message }: { id: string; message: string }) {
   );
 }
 
+export function ErrorMessage({ message }: { message: string | null | undefined }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="text-xs font-semibold text-brick">
+      {message}
+    </p>
+  );
+}
+
 interface FieldProps {
   id: string;
   label: string;

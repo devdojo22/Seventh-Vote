@@ -3,6 +3,7 @@ import { withAccessToken } from '@/features/auth/auth-session';
 import { apiRequest } from '@/lib/api/http';
 import { useCouncilStore } from '@/stores/council-store';
 import { ROLES, type PreviousPrincipalOutcome } from '@/types/access';
+import { RECUSAL_MODES, TIE_BREAKS, type RecusalMode, type TieBreak } from '@/types/simulation';
 
 const memberSchema = z.object({
   userId: z.guid(),
@@ -64,10 +65,7 @@ const designatePrincipalSchema = z.discriminatedUnion('status', [
 ]);
 export type DesignatePrincipalResult = z.infer<typeof designatePrincipalSchema>;
 
-export const RECUSAL_MODES = ['excluded', 'present'] as const;
-export type RecusalMode = (typeof RECUSAL_MODES)[number];
-export const TIE_BREAKS = ['fails', 'chair', 'passes'] as const;
-export type TieBreak = (typeof TIE_BREAKS)[number];
+export { RECUSAL_MODES, TIE_BREAKS, type RecusalMode, type TieBreak };
 
 export const FRACTION_BASES = ['seats', 'present'] as const;
 
@@ -110,7 +108,6 @@ const savedVoteProcedureSchema = voteRulesSchema.pick({
 });
 export type SavedVoteProcedure = z.infer<typeof savedVoteProcedureSchema>;
 
-/** Display text around this workspace's simulations; an empty string means "not set". */
 const councilProfileSchema = z.object({
   termLabel: z.string(),
   snapshotLabel: z.string(),
@@ -127,7 +124,6 @@ const councilProfileSchema = z.object({
 });
 export type CouncilProfileSettings = z.infer<typeof councilProfileSchema>;
 
-/** Same limits as the auth service (workspace.validation.ts). */
 export const COUNCIL_PROFILE_LIMITS = {
   termLabel: 40,
   snapshotLabel: 80,
@@ -149,7 +145,6 @@ const workspaceSettingsSchema = z.object({
   name: z.string(),
   voteRules: voteRulesSchema.nullable(),
   voteProcedure: savedVoteProcedureSchema,
-  // Optional so an auth service without migration 0020 still loads: no profile, neutral text.
   councilProfile: councilProfileSchema.nullable().default(null),
   canConfigure: z.boolean(),
   updatedAt: z.iso.datetime({ offset: true }),
@@ -185,7 +180,6 @@ export async function updateVoteRules(
   return settings;
 }
 
-/** null clears the profile. */
 export async function updateCouncilProfile(
   workspaceId: string,
   councilProfile: CouncilProfileSettings | null,

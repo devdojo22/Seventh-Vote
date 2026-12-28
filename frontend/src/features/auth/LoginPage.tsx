@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Button } from '@/components/ui/Button';
@@ -58,6 +58,11 @@ export function LoginPage() {
   );
   const inFlight = useRef(false);
   const setChallenge = useVerificationChallengeStore((s) => s.setChallenge);
+  const clearChallenge = useVerificationChallengeStore((s) => s.clearChallenge);
+
+  useEffect(() => {
+    clearChallenge();
+  }, [clearChallenge]);
 
   const {
     register,

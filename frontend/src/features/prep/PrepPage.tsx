@@ -8,10 +8,10 @@ import { Card } from '@/components/ui/Card';
 import { CONTROL_CLASS, Field } from '@/components/ui/Field';
 import { CheckIcon, DownloadIcon } from '@/components/ui/icons';
 import { Loader } from '@/components/ui/Loader';
+import { LoadError } from '@/components/ui/LoadError';
 import { Select } from '@/components/ui/Select';
 import { ASK_OPTIONS, CATEGORY_OPTIONS } from '@/data/form-options';
 import { Spinner } from '@/features/auth/AuthControls';
-import { LoadError } from '@/features/dossiers/DossierStates';
 import { ruleOrOrdinary } from '@/lib/simulation/thresholds';
 import { useAppStore } from '@/stores/app-store';
 import { useCouncilStore } from '@/stores/council-store';
@@ -36,7 +36,7 @@ function usePrepReportDownload() {
       const { downloadPrepReport } = await import('./report/download-prep-report');
       await downloadPrepReport(report);
     } catch {
-      showToast('The PDF couldn’t be created. Try again.');
+      showToast('The PDF couldn’t be created. Try again.', 'error');
     } finally {
       setPreparing(false);
     }
@@ -85,7 +85,7 @@ export function PrepPage() {
     } else if (input) {
       loadFromSession({ input, rule: ruleOrOrdinary(rules, input.actionType), analysis: null });
     } else {
-      showToast('Run a council session first');
+      showToast('Run a council session first', 'error');
       return;
     }
     reset(usePrepStore.getState().values);

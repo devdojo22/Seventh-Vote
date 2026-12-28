@@ -1,9 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { FOCUSABLE, initialFocusTarget, trapTab } from './focus-trap';
 
 type ModalVariant = 'drawer' | 'dialog';
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const OVERLAY_CLASSES: Record<ModalVariant, string> = {
   drawer: 'justify-end',
@@ -11,26 +9,23 @@ const OVERLAY_CLASSES: Record<ModalVariant, string> = {
 };
 
 const PANEL_CLASSES: Record<ModalVariant, string> = {
-  drawer: 'h-full w-full max-w-[560px] animate-slide-in-right overflow-y-auto bg-paper',
+  drawer:
+    'h-full w-full max-w-[720px] animate-slide-in-right overflow-y-auto bg-paper sm:mr-3 sm:rounded-r-panel',
   dialog:
     'max-h-[100dvh] w-full max-w-[560px] overflow-hidden rounded-t-2xl bg-white sm:max-h-[calc(100dvh-3rem)] sm:rounded-2xl',
 };
 
 interface ModalProps {
   labelledBy: string;
-  /** Must be stable across renders (e.g. a store action), or focus resets on every render. */
   onClose: () => void;
   variant?: ModalVariant;
+  focusKey?: string;
   children: ReactNode;
 }
 
-/**
- * Overlay shell shared by drawers and dialogs: Escape and backdrop click close it, Tab is
- * kept inside, body scroll is locked, and focus returns to the opener on close. Focus starts
- * on the first `[data-autofocus]` element, else the first focusable one.
- */
-export function Modal({ labelledBy, onClose, variant = 'dialog', children }: ModalProps) {
+export function Modal({ labelledBy, onClose, variant = 'dialog', focusKey, children }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const focusedKey = useRef(focusKey);
 
   useEffect(() => {
     const panel = panelRef.current;
@@ -43,26 +38,24 @@ export function Modal({ labelledBy, onClose, variant = 'dialog', children }: Mod
         return;
       }
       if (e.key !== 'Tab' || !panel) return;
-      const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      const first = items[0];
-      const last = items.at(-1);
-      if (!first || !last) return;
-      if (e.shiftKey && document.activeElement === first) {
+      const active = document.activeElement;
+      const dialog = active?.closest('[aria-modal="true"]');
+      if (dialog && dialog !== panel) return;
+      const target = trapTab([...panel.querySelectorAll<HTMLElement>(FOCUSABLE)], {
+        active,
+        activeInside: active !== null && panel.contains(active),
+        backwards: e.shiftKey,
+      });
+      if (target) {
         e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
+        target.focus();
       }
     };
 
     document.addEventListener('keydown', onKey);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    (
-      panel?.querySelector<HTMLElement>('[data-autofocus]') ??
-      panel?.querySelector<HTMLElement>(FOCUSABLE)
-    )?.focus();
+    if (panel) initialFocusTarget<HTMLElement>(panel)?.focus();
 
     return () => {
       document.removeEventListener('keydown', onKey);
@@ -70,6 +63,13 @@ export function Modal({ labelledBy, onClose, variant = 'dialog', children }: Mod
       opener?.focus();
     };
   }, [onClose]);
+
+  useEffect(() => {
+    if (focusedKey.current === focusKey) return;
+    focusedKey.current = focusKey;
+    const panel = panelRef.current;
+    if (panel) initialFocusTarget<HTMLElement>(panel)?.focus();
+  }, [focusKey]);
 
   return (
     <div
@@ -92,4 +92,4 @@ export function Modal({ labelledBy, onClose, variant = 'dialog', children }: Mod
 }
 
 export const MODAL_CLOSE_BUTTON_CLASS =
-  'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none';
+  'grid size-9 shrink-0 cursor-pointer place-items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none';

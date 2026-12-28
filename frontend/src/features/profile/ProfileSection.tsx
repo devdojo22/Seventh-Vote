@@ -5,11 +5,10 @@ interface ProfileSectionProps {
   id: string;
   title: string;
   description: string;
-  action?: ReactNode;
   children: ReactNode;
 }
 
-export function ProfileSection({ id, title, description, action, children }: ProfileSectionProps) {
+export function ProfileSection({ id, title, description, children }: ProfileSectionProps) {
   return (
     <Card padded={false} className="scroll-mt-20">
       <section aria-labelledby={`${id}-title`}>
@@ -20,7 +19,6 @@ export function ProfileSection({ id, title, description, action, children }: Pro
             </h2>
             <p className="text-xs leading-relaxed text-muted">{description}</p>
           </div>
-          {action}
         </header>
         <div className="p-5 sm:p-6">{children}</div>
       </section>

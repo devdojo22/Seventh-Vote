@@ -1,7 +1,6 @@
-import { useEffect, useId, useRef, useState, type ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import { NavLink } from 'react-router';
 import { Avatar } from '@/components/ui/Avatar';
-import { CONTROL_CLASS } from '@/components/ui/Field';
 import {
   ChamberIcon,
   ChevronDownIcon,
@@ -15,16 +14,15 @@ import {
   UserIcon,
   type IconProps,
 } from '@/components/ui/icons';
-import { describeAccessError } from '@/features/access/access-errors';
 import { ROLE_LABELS } from '@/features/access/access-labels';
 import { useHasWorkspaceAccess } from '@/features/access/use-workspace-access';
 import { displayName, type WorkspaceAccess } from '@/features/auth/auth-api';
-import { changeWorkspace } from '@/features/auth/auth-session';
 import { useSignOut } from '@/features/auth/use-sign-out';
 import { useCurrentUser } from '@/stores/auth-session-store';
 import { useCouncilStore } from '@/stores/council-store';
-import type { Role } from '@/types/access';
+import { ROLE_TONES } from './role-tones';
 import { useRotatingWorkspace } from './use-rotating-workspace';
+import { WorkspaceSwitcher } from './WorkspaceSwitcher';
 
 interface NavItem {
   to: string;
@@ -89,139 +87,6 @@ function useManagementNavItems(): NavItem[] {
   return items;
 }
 
-const ROLE_TONES: Record<Role, { dot: string; text: string }> = {
-  PRINCIPAL: { dot: 'bg-gold', text: 'text-amber' },
-  AFFILIATE: { dot: 'bg-steel', text: 'text-steel' },
-};
-
-function WorkspaceSwitcher({ inBar = false }: { inBar?: boolean }) {
-  const user = useCurrentUser();
-  const listId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const [switching, setSwitching] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const active = user.workspaces.find((w) => w.id === user.activeWorkspaceId);
-  const wrapperClass = `min-w-0 ${inBar ? 'w-full sm:w-72' : 'mb-3'}`;
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      setOpen(false);
-      triggerRef.current?.focus();
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
-
-  // A single workspace is shown as a label, unless the session has none active yet: then it can be chosen.
-  if (user.workspaces.length === 0 || (user.workspaces.length === 1 && active)) {
-    return (
-      <p
-        className={`truncate rounded-xl border border-line bg-paper/60 px-3.5 py-2.5 text-[13px] font-semibold text-navy ${wrapperClass}`}
-      >
-        {active?.name ?? 'No workspace selected'}
-      </p>
-    );
-  }
-
-  const onChange = async (workspaceId: string) => {
-    setOpen(false);
-    if (workspaceId === user.activeWorkspaceId) return;
-    setSwitching(true);
-    setError(null);
-    try {
-      await changeWorkspace(workspaceId);
-    } catch (caught) {
-      setError(describeAccessError(caught));
-    } finally {
-      setSwitching(false);
-    }
-  };
-
-  return (
-    <div ref={rootRef} className={`grid gap-1.5 ${wrapperClass}`}>
-      <div className="relative">
-        <button
-          ref={triggerRef}
-          type="button"
-          data-workspace-switcher
-          aria-label={`Active workspace: ${active?.name ?? 'none'}`}
-          aria-haspopup="listbox"
-          aria-expanded={open}
-          aria-controls={listId}
-          disabled={switching}
-          onClick={() => setOpen((o) => !o)}
-          className={`${CONTROL_CLASS} flex cursor-pointer items-center gap-2.5 text-left text-[13px] font-semibold disabled:cursor-wait disabled:opacity-60 ${
-            open ? 'border-navy ring-4 ring-navy/8' : ''
-          }`}
-        >
-          <span className="min-w-0 flex-1 truncate text-navy">
-            {active?.name ?? 'Choose a workspace'}
-          </span>
-          <ChevronDownIcon
-            className={`size-4 shrink-0 text-muted transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
-          />
-        </button>
-        {open && (
-          <ul
-            id={listId}
-            role="listbox"
-            aria-label="Workspaces"
-            className="absolute inset-x-0 top-full z-40 mt-1.5 grid max-h-72 animate-fade-in gap-0.5 overflow-y-auto rounded-xl bg-white p-1.5 shadow-elevated ring-1 ring-line"
-          >
-            {user.workspaces.map((w) => {
-              const selected = w.id === user.activeWorkspaceId;
-              return (
-                <li key={w.id}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    onClick={() => void onChange(w.id)}
-                    className={`flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors duration-150 focus-visible:outline-none ${
-                      selected ? 'bg-paper' : 'hover:bg-paper focus-visible:bg-paper'
-                    }`}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] font-semibold text-navy">
-                        {w.name}
-                      </span>
-                      <span
-                        className={`flex items-center gap-1.5 text-[11px] font-semibold ${ROLE_TONES[w.role].text}`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`size-1.5 rounded-full ${ROLE_TONES[w.role].dot}`}
-                        />
-                        {ROLE_LABELS[w.role]}
-                      </span>
-                    </span>{' '}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-      {error && (
-        <p role="alert" className="px-2 text-xs font-semibold text-brick">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
 const SECTION_LABEL_CLASS =
   'px-3 text-[11px] font-bold tracking-[0.14em] whitespace-nowrap text-muted/80 uppercase';
 
@@ -229,7 +94,7 @@ const TOOLTIP_CLASS =
   'pointer-events-none absolute top-1/2 left-full z-50 ml-3 -translate-x-1 -translate-y-1/2 rounded-lg bg-white px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-navy opacity-0 shadow-elevated ring-1 ring-line transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100';
 
 const FOCUS_RING_CLASS =
-  'focus-visible:ring-2 focus-visible:ring-gold/50 focus-visible:outline-none';
+  'focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2 focus-visible:outline-none';
 
 function SidebarLinks({
   items,
@@ -363,20 +228,17 @@ export function Sidebar() {
 function RotatingMembership({
   workspaces,
   activeWorkspaceId,
+  paused,
 }: {
   workspaces: WorkspaceAccess[];
   activeWorkspaceId: string | null;
+  paused: boolean;
 }) {
-  const [paused, setPaused] = useState(false);
   const current = useRotatingWorkspace(workspaces, activeWorkspaceId, paused);
   if (!current) return null;
   const tone = ROLE_TONES[current.role];
   return (
-    <span
-      className="mt-0.5 block text-[11.5px] leading-snug"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-    >
+    <span className="mt-0.5 block text-[11.5px] leading-snug">
       <span className="flex items-center gap-2">
         <span
           key={`role-${current.id}`}
@@ -413,6 +275,8 @@ function SidebarProfile({ collapsed }: { collapsed: boolean }) {
   const user = useCurrentUser();
   const userName = displayName(user);
   const { signingOut, handleSignOut } = useSignOut();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   return (
     <div
       className={`flex min-w-0 items-center gap-1.5 rounded-2xl bg-linear-to-br from-paper to-white shadow-card ring-1 ring-line ${
@@ -422,6 +286,10 @@ function SidebarProfile({ collapsed }: { collapsed: boolean }) {
       <NavLink
         to="/profile"
         aria-label={`My profile: ${userName}`}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={(e) => setFocused(e.currentTarget.matches(':focus-visible'))}
+        onBlur={() => setFocused(false)}
         className={({ isActive }) =>
           `group relative flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1.5 transition-colors duration-200 hover:bg-white ${FOCUS_RING_CLASS} ${
             isActive ? 'bg-white shadow-card' : ''
@@ -442,6 +310,7 @@ function SidebarProfile({ collapsed }: { collapsed: boolean }) {
               <RotatingMembership
                 workspaces={user.workspaces}
                 activeWorkspaceId={user.activeWorkspaceId}
+                paused={hovered || focused}
               />
             ) : (
               <span className="mt-0.5 block truncate text-[11.5px] text-muted">{user.email}</span>

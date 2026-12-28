@@ -32,6 +32,7 @@ interface SelectProps<T extends string> {
   'aria-label'?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
+  'data-autofocus'?: boolean;
 }
 
 export function Select<T extends string>({
@@ -47,6 +48,7 @@ export function Select<T extends string>({
   'aria-label': ariaLabel,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
+  'data-autofocus': dataAutofocus,
 }: SelectProps<T>) {
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -87,6 +89,7 @@ export function Select<T extends string>({
   const onTriggerKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === 'Escape' && open) {
       e.preventDefault();
+      e.stopPropagation();
       close();
       return;
     }
@@ -102,6 +105,7 @@ export function Select<T extends string>({
     switch (e.key) {
       case 'Escape':
         e.preventDefault();
+        e.stopPropagation();
         close();
         break;
       case 'ArrowDown':
@@ -138,6 +142,7 @@ export function Select<T extends string>({
         aria-label={ariaLabel}
         aria-describedby={ariaDescribedBy}
         aria-invalid={ariaInvalid}
+        data-autofocus={dataAutofocus}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}
@@ -174,10 +179,10 @@ export function Select<T extends string>({
                   aria-selected={selected}
                   tabIndex={-1}
                   onClick={() => choose(o.value)}
-                  className={`w-full cursor-pointer text-left transition-colors focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:outline-none ${OPTION_SIZE_CLASSES[size]} ${
+                  className={`w-full cursor-pointer text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${OPTION_SIZE_CLASSES[size]} ${
                     selected
-                      ? 'bg-navy font-semibold text-white'
-                      : 'font-medium text-navy hover:bg-navy/8 focus-visible:bg-navy/8'
+                      ? 'bg-navy font-semibold text-white focus-visible:ring-gold'
+                      : 'font-medium text-navy hover:bg-navy/8 focus-visible:bg-navy/8 focus-visible:ring-navy'
                   }`}
                 >
                   {o.label}

@@ -26,7 +26,7 @@ export function RadioPillGroup<T extends string>({
           return (
             <label
               key={o.value}
-              className={`inline-flex cursor-pointer items-center justify-center rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-all select-none has-focus-visible:ring-2 has-focus-visible:ring-gold ${
+              className={`inline-flex cursor-pointer items-center justify-center rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-all select-none has-focus-visible:ring-2 has-focus-visible:ring-navy ${
                 checked
                   ? 'bg-white text-navy shadow-card ring-1 ring-line'
                   : 'text-muted hover:text-navy'

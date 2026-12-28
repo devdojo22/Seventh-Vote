@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { describeDossierError } from './dossier-errors';
 
 export type Loaded<T> =
   { state: 'loading' } | { state: 'error'; message: string } | { state: 'ready'; data: T };
@@ -8,8 +7,10 @@ const LOADING = { state: 'loading' } as const;
 
 const MIN_LOADING_MS = 500;
 
-
-export function useLoad<T>(fetcher: () => Promise<T>): { loaded: Loaded<T>; reload: () => void } {
+export function useLoad<T>(
+  fetcher: () => Promise<T>,
+  describe: (error: unknown) => string,
+): { loaded: Loaded<T>; reload: () => void } {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{
     fetcher: () => Promise<T>;
@@ -29,13 +30,13 @@ export function useLoad<T>(fetcher: () => Promise<T>): { loaded: Loaded<T>; relo
     };
     fetcher().then(
       (data) => settle({ state: 'ready', data }),
-      (error: unknown) => settle({ state: 'error', message: describeDossierError(error) }),
+      (error: unknown) => settle({ state: 'error', message: describe(error) }),
     );
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [fetcher, attempt]);
+  }, [fetcher, attempt, describe]);
 
   const reload = useCallback(() => setAttempt((a) => a + 1), []);
   const sameRequest = result !== null && result.fetcher === fetcher;

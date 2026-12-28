@@ -1,5 +1,5 @@
 import { plural } from '@/lib/plural';
-import type { SessionAnalysis } from '@/types/simulation';
+import type { SessionAnalysis, StanceLabel } from '@/types/simulation';
 import { unreachableReason } from './thresholds';
 
 const DIRECTION_COPY = {
@@ -41,6 +41,19 @@ export function outcomeText(analysis: SessionAnalysis): string {
     ? ` · ${evidenceGap.members.length} undecided with no direct evidence`
     : '';
   return `${gap}${unplaced} · ${breakdown.solid} ${copy.solid} · ${breakdown.persuadable} persuadable · ${breakdown.counter} ${copy.counter}`;
+}
+
+export type HeadlineTone = 'positive' | 'negative' | 'attention';
+
+export function headlineTone(analysis: SessionAnalysis): HeadlineTone {
+  const { outcome, evidenceGap } = analysis;
+  if (outcome === 'unreachable' || outcome === 'no_quorum') return 'negative';
+  if (evidenceGap.decisive) return 'attention';
+  return outcome === 'met' ? 'positive' : 'negative';
+}
+
+export function isMovable(stance: StanceLabel | null): boolean {
+  return stance !== null && !stance.startsWith('Strong');
 }
 
 export type OutcomeTone = 'met' | 'short' | 'neutral';
@@ -96,38 +109,6 @@ export function projectedOutcome(analysis: SessionAnalysis): ProjectedOutcome {
     count: `${String(goalCount)} ${side.lean} · ${String(target)} ${side.needed}`,
     gap,
     ring: { value: goalCount, max: threshold.denominator, target },
-  };
-}
-
-export function evidenceGapNote(analysis: SessionAnalysis): { title: string; body: string } | null {
-  const { members, decisive } = analysis.evidenceGap;
-  if (members.length === 0) return null;
-  const n = members.length;
-  const who = `${n} present member${plural(n)} (${members.map((r) => r.member.name).join(', ')})`;
-  if (decisive) {
-    const counted =
-      analysis.direction === 'oppose'
-        ? { as: 'They don’t count toward the block here', not: 'predicted support' }
-        : { as: 'They count as “not yes” here', not: 'predicted opposition' };
-    return {
-      title: 'Projection unreliable: not enough evidence',
-      body: `${who} ${n === 1 ? 'has' : 'have'} no direct evidence on this item, so the simulation marked ${n === 1 ? 'them' : 'them all'} Undecided. ${counted.as}, and together they could decide the result. Treat this as missing information, not ${counted.not}: add evidence to their dossiers or check with them directly.`,
-    };
-  }
-  return {
-    title: `${n} member${plural(n)} with no direct evidence`,
-    body: `${who} ${n === 1 ? 'has' : 'have'} no direct evidence on this item and ${n === 1 ? 'is' : 'are'} shown as Undecided. They don’t change the projected result.`,
-  };
-}
-
-export function thresholdFigure(analysis: SessionAnalysis): { figure: string; caption: string } {
-  const { threshold, direction, target, goalCount } = analysis;
-  if (threshold.basis === 'consent') {
-    return { figure: 'Any 1', caption: 'member may pull from consent' };
-  }
-  return {
-    figure: `${goalCount} / ${threshold.denominator}`,
-    caption: `${direction === 'oppose' ? 'leaning to oppose' : 'leaning yes'} · ${target} ${direction === 'oppose' ? 'to block' : 'needed'}`,
   };
 }
 

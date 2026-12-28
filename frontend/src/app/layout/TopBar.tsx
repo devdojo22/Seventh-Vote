@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, NavLink } from 'react-router';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Avatar } from '@/components/ui/Avatar';
@@ -19,7 +20,13 @@ export function TopBar() {
   const snapshotLabel = useCouncilStore((s) => s.config.snapshotLabel);
   const user = useCurrentUser();
   const userName = displayName(user);
-  const membership = useRotatingWorkspace(user.workspaces, user.activeWorkspaceId);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const membership = useRotatingWorkspace(
+    user.workspaces,
+    user.activeWorkspaceId,
+    hovered || focused,
+  );
 
   return (
     <header className="sticky top-0 z-30 h-14 bg-navy text-white shadow-[0_1px_0_rgb(200_155_60/0.55)]">
@@ -45,7 +52,11 @@ export function TopBar() {
         <NavLink
           to="/profile"
           aria-label={`My profile: ${userName}`}
-          className="ml-auto flex min-w-0 items-center gap-2.5 outline-none sm:ml-0"
+          onMouseEnter={() => setHovered(true)}
+          onMouseLeave={() => setHovered(false)}
+          onFocus={(e) => setFocused(e.currentTarget.matches(':focus-visible'))}
+          onBlur={() => setFocused(false)}
+          className="ml-auto flex min-w-0 items-center gap-2.5 rounded-lg focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none sm:ml-0"
         >
           <Avatar name={userName} size="sm" inverted />
           <span className="hidden w-44 min-w-0 leading-tight sm:block">

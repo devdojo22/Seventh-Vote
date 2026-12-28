@@ -21,7 +21,9 @@ import {
   type ActualVote,
   type Ask,
   type CategoryId,
+  type Quorum,
   type StanceLabel,
+  type Threshold,
   type WhipGroup,
 } from '@/types/simulation';
 
@@ -131,7 +133,13 @@ const thresholdSchema = z.object({
   label: z.string(),
   note: z.string(),
   abstentions: count,
-});
+}) satisfies z.ZodType<Threshold>;
+
+const quorumSchema = z.object({
+  required: count,
+  present: count,
+  met: z.boolean(),
+}) satisfies z.ZodType<Quorum>;
 
 const whipSchema = z.object({
   target: count,
@@ -160,7 +168,7 @@ const analysisSchema = z.object({
   goalCount: count,
   whip: whipSchema,
   outcome: z.enum(SESSION_OUTCOMES),
-  quorum: z.object({ required: count, present: count, met: z.boolean() }).nullable(),
+  quorum: quorumSchema.nullable(),
   present: count,
   notVoting: count,
   tally: z.object({
@@ -197,7 +205,6 @@ export type SimulationFailure = z.infer<typeof failureSchema>;
 
 const runSchema = z.object({
   id: z.guid(),
-  // Null when the run predates it and its kind can't be told for certain.
   kind: z.enum(SIMULATION_KINDS).nullable().optional(),
   status: z.enum(SIMULATION_RUN_STATUSES),
   error: z.string(),
@@ -309,8 +316,6 @@ export interface ThresholdQuery {
   recused: number;
 }
 
-/** M6: GET /api/simulations/threshold — the threshold a session with this attendance would be counted against,
- * worked out by the server (the Session form's preview). */
 export function getThreshold(
   { actionRule, present, recused }: ThresholdQuery,
   { signal }: RequestOptions = {},
@@ -355,11 +360,10 @@ export type SessionRun = SimulationRun & {
   analysis: ServerSessionAnalysis;
 };
 
-export type SessionOutcome =
+export type SessionRunResult =
   { state: 'done'; run: SessionRun } | { state: 'partial'; run: SimulationRun };
 
-export function sessionOutcome(run: SimulationRun): SessionOutcome {
-  // With no failures, every member answered but the server couldn't count the vote: a retry counts it again.
+export function sessionOutcome(run: SimulationRun): SessionRunResult {
   if (run.status === 'partial') return { state: 'partial', run };
   if (run.status !== 'done' || !run.analysis || !run.attendance) {
     throw new ResponseContractError('A session run came back without its vote analysis');
@@ -371,7 +375,7 @@ export async function runSession(
   agenda: SimulationAgenda,
   { present, attendance, actionRule }: SessionRequest,
   { signal }: RequestOptions = {},
-): Promise<SessionOutcome> {
+): Promise<SessionRunResult> {
   const run = await withAccessToken((bearer) =>
     apiRequest(SIMULATIONS, {
       method: 'POST',
@@ -388,7 +392,7 @@ export async function runSession(
 export async function retrySession(
   runId: string,
   { signal }: RequestOptions = {},
-): Promise<SessionOutcome> {
+): Promise<SessionRunResult> {
   const run = await withAccessToken((bearer) =>
     apiRequest(`${SIMULATIONS}/${encodeURIComponent(runId)}/retry`, {
       method: 'POST',

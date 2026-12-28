@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { ErrorMessage } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
-import { describeDossierError } from '@/features/dossiers/dossier-errors';
 import { formatTerm, OFFICE_LABELS, type OfficerTerm } from './council-leadership';
+import { describeOfficerError } from './officer-errors';
 
 interface RemoveTermDialogProps {
   term: OfficerTerm;
@@ -21,7 +22,7 @@ export function RemoveTermDialog({ term, onCancel, onConfirm }: RemoveTermDialog
     try {
       await onConfirm();
     } catch (caught) {
-      setError(describeDossierError(caught));
+      setError(describeOfficerError(caught));
       setBusy(false);
     }
   };
@@ -37,11 +38,7 @@ export function RemoveTermDialog({ term, onCancel, onConfirm }: RemoveTermDialog
           the officer list, and the Chamber banner won’t show it. If no one else holds {office} on
           that date, the office shows as “Not set”.
         </p>
-        {error && (
-          <p role="alert" className="text-xs font-semibold text-brick">
-            {error}
-          </p>
-        )}
+        <ErrorMessage message={error} />
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onCancel} data-autofocus>
             Cancel

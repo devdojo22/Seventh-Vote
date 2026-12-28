@@ -1,21 +1,24 @@
 import { useCallback } from 'react';
 import { Link } from 'react-router';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SMALL_BUTTON_CLASS } from '@/components/ui/link-classes';
 import { Loader } from '@/components/ui/Loader';
+import { LoadError } from '@/components/ui/LoadError';
 import { ARCHIVE_ACTION_LABELS } from '@/data/dossier-options';
+import { formatDateTime } from '@/lib/date-format';
+import { useLoad } from '@/lib/use-load';
 import { listArchiveHistory, listReviewHistory, listVersions } from './dossier-api';
 import { ReviewStatusBadge, SelfApprovedBadge, VersionBadge } from './DossierBadges';
-import { formatDateTime } from './dossier-format';
-import { LoadError } from './DossierStates';
-import { SMALL_BUTTON_CLASS } from './link-classes';
-import { useAuthorName } from './use-dossier-access';
-import { useLoad } from './use-load';
+import { describeDossierError } from './dossier-errors';
 
-/** Every saved version, newest first. Versions are read-only. */
-export function VersionHistory({ dossierId }: { dossierId: string }) {
-  const authorName = useAuthorName();
+interface HistoryProps {
+  dossierId: string;
+  authorName: (userId: string) => string;
+}
+
+export function VersionHistory({ dossierId, authorName }: HistoryProps) {
   const fetchVersions = useCallback(() => listVersions(dossierId), [dossierId]);
-  const { loaded, reload } = useLoad(fetchVersions);
+  const { loaded, reload } = useLoad(fetchVersions, describeDossierError);
 
   if (loaded.state === 'loading') return <Loader label="Loading versions…" />;
   if (loaded.state === 'error') {
@@ -58,11 +61,9 @@ export function VersionHistory({ dossierId }: { dossierId: string }) {
   );
 }
 
-/** Who archived or restored the dossier, newest first. */
-export function ArchiveHistory({ dossierId }: { dossierId: string }) {
-  const authorName = useAuthorName();
+export function ArchiveHistory({ dossierId, authorName }: HistoryProps) {
   const fetchHistory = useCallback(() => listArchiveHistory(dossierId), [dossierId]);
-  const { loaded, reload } = useLoad(fetchHistory);
+  const { loaded, reload } = useLoad(fetchHistory, describeDossierError);
 
   if (loaded.state === 'loading') return <Loader label="Loading archive history…" />;
   if (loaded.state === 'error') {
@@ -101,11 +102,9 @@ export function ArchiveHistory({ dossierId }: { dossierId: string }) {
   );
 }
 
-/** Every review-status change across all versions, newest first. */
-export function ReviewHistory({ dossierId }: { dossierId: string }) {
-  const authorName = useAuthorName();
+export function ReviewHistory({ dossierId, authorName }: HistoryProps) {
   const fetchHistory = useCallback(() => listReviewHistory(dossierId), [dossierId]);
-  const { loaded, reload } = useLoad(fetchHistory);
+  const { loaded, reload } = useLoad(fetchHistory, describeDossierError);
 
   if (loaded.state === 'loading') return <Loader label="Loading review history…" />;
   if (loaded.state === 'error') {

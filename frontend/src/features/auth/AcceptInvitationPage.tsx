@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Field, FieldError } from '@/components/ui/Field';
 import { IconInput } from '@/components/ui/IconInput';
-import { ArrowLeftIcon, MailIcon, UserIcon } from '@/components/ui/icons';
+import { MailIcon, UserIcon } from '@/components/ui/icons';
 import { ROLE_LABELS } from '@/features/access/access-labels';
 import { describedBy } from '@/lib/aria';
 import { PRIVACY_POLICY_URL, TERMS_OF_SERVICE_URL } from '@/lib/legal-documents';
@@ -16,6 +16,7 @@ import { useInvitationStore } from '@/stores/invitation-store';
 import {
   AuthHeading,
   AuthNotice,
+  BackToSignInLink,
   PasswordInput,
   PRIMARY_LINK_CLASS,
   Spinner,
@@ -216,7 +217,9 @@ function JoinExistingAccount({ token, preview }: { token: string; preview: Invit
       );
       clearToken();
       
-      await changeWorkspace(workspaceId).catch(() => reloadCurrentUser());
+      await changeWorkspace(workspaceId)
+        .catch(() => reloadCurrentUser())
+        .catch(() => undefined);
       void navigate('/', { replace: true });
     } catch (error) {
       if (isSessionRejected(error)) {
@@ -251,7 +254,6 @@ export function AcceptInvitationPage() {
   const navigate = useNavigate();
   const storedToken = useInvitationStore((s) => s.token);
   const setToken = useInvitationStore((s) => s.setToken);
-  // Read once and kept in memory only; never written to storage.
   const [token] = useState(() => readLinkToken(location.hash) ?? storedToken);
   const [phase, setPhase] = useState<Phase>(() =>
     token === null ? { name: 'invalid', notice: INVITATION_INVALID_NOTICE } : { name: 'loading' },
@@ -312,12 +314,7 @@ export function AcceptInvitationPage() {
         )}
       </Card>
 
-      <p className="mt-6 text-center text-sm">
-        <Link to="/login" className={`inline-flex items-center gap-1.5 ${TEXT_LINK_CLASS}`}>
-          <ArrowLeftIcon className="size-4" />
-          Back to sign in
-        </Link>
-      </p>
+      <BackToSignInLink />
     </section>
   );
 }

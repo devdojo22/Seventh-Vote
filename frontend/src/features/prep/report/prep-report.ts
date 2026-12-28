@@ -1,6 +1,6 @@
 import { CATEGORY_LABELS } from '@/data/agenda';
-import { reportFileName } from '@/features/session/report/session-report';
 import type { SimulationAnswer } from '@/features/simulation/simulation-api';
+import { reportFileName } from '@/lib/download';
 import type { Ask } from '@/types/simulation';
 import { MAX_DATA_GAPS, type PrepBrief } from '../prep-brief';
 

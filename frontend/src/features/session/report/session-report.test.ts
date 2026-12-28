@@ -1,4 +1,3 @@
-// M5/03: the PDF report's whip section, built from the same server analysis as the whip panel.
 import { describe, expect, it } from 'vitest';
 import { testCouncilConfig } from '@/test/council-fixtures';
 import type { ServerSessionAnalysis } from '@/features/simulation/simulation-api';
@@ -24,9 +23,11 @@ describe('buildSessionReport whip section', () => {
     expect(whip?.title).toBe('1 vote short of 2');
     expect(whip?.tone).toBe('negative');
     expect([whip?.likely, whip?.target]).toEqual([1, 2]);
-    expect(whip?.groups.find((g) => g.key === 'leaning')?.names).toEqual(['Member dana']);
+    expect(whip?.groups.find((g) => g.key === 'leaning')?.names).toEqual([
+      { name: 'Member dana', note: null },
+    ]);
     expect(whip?.groups.find((g) => g.key === 'notVoting')?.names).toEqual([
-      'Member fay (recused)',
+      { name: 'Member fay', note: 'recused' },
     ]);
     expect(whip?.flipPath?.needed).toBe(1);
     expect(whip?.flipPath?.members.map((m) => [m.name, m.priority])).toEqual([['Member eli', 90]]);

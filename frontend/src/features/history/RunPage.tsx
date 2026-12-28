@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useParams } from 'react-router';
+import { BackLink } from '@/components/BackLink';
 import { PageHeader } from '@/components/PageHeader';
 import { SourceLink } from '@/components/SourceLink';
 import { StancePill } from '@/components/StancePill';
@@ -8,22 +9,22 @@ import { BulletList } from '@/components/ui/BulletList';
 import { Callout } from '@/components/ui/Callout';
 import { Card } from '@/components/ui/Card';
 import { Loader } from '@/components/ui/Loader';
+import { LoadError } from '@/components/ui/LoadError';
 import { SectionHeading } from '@/components/ui/SectionHeading';
-import { formatDateTime } from '@/features/dossiers/dossier-format';
-import { BackLink, LoadError } from '@/features/dossiers/DossierStates';
-import { useLoad } from '@/features/dossiers/use-load';
 import {
   getSimulation,
   type SimulationAnswer,
   type SimulationRun,
 } from '@/features/simulation/simulation-api';
+import { describeSimulationError } from '@/features/simulation/simulation-errors';
+import { formatDateTime } from '@/lib/date-format';
+import { useLoad } from '@/lib/use-load';
 import { kindLabel, savedOutcome } from './history-labels';
 
-/** One saved run, read-only, shown from what the server saved with it (members may have changed since). */
 export function RunPage() {
   const { runId = '' } = useParams();
   const fetchRun = useCallback(() => getSimulation(runId), [runId]);
-  const { loaded, reload } = useLoad(fetchRun);
+  const { loaded, reload } = useLoad(fetchRun, describeSimulationError);
 
   return (
     <section className="space-y-8">

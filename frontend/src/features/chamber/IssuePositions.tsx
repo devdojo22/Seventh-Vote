@@ -2,18 +2,13 @@ import { useId, useState } from 'react';
 import { SourceLink } from '@/components/SourceLink';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ArrowUpRightIcon, ChevronDownIcon, MessageIcon } from '@/components/ui/icons';
-import { CATEGORY_LABELS } from '@/data/agenda';
 import { STANCE_LABEL_CLASSES, STANCE_LABEL_LABELS } from '@/data/dossier-options';
+import { issueLabel } from '@/features/dossiers/dossier-format';
 import { isHttpUrl } from '@/lib/url';
 import type { IssuePosition, Member } from '@/types/member';
-import type { CategoryId } from '@/types/simulation';
 
 const PILL_BUTTON_CLASS =
-  'inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-navy shadow-card transition-colors hover:border-navy/25 hover:bg-paper focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none';
-
-function issueLabel(key: string): string {
-  return key in CATEGORY_LABELS ? CATEGORY_LABELS[key as CategoryId] : key.replace(/_/g, ' ');
-}
+  'inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-navy shadow-card transition-colors hover:border-navy/25 hover:bg-paper focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none';
 
 export function IssuePositions({ member }: { member: Member }) {
   const positions = Object.entries(member.issue_positions);
@@ -88,7 +83,7 @@ function IssueRow({ title, position, expanded, onToggle }: IssueRowProps) {
         aria-expanded={expanded}
         aria-controls={panelId}
         onClick={onToggle}
-        className={`group flex w-full cursor-pointer items-start gap-4 px-5 py-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none focus-visible:ring-inset ${
+        className={`group flex w-full cursor-pointer items-start gap-4 px-5 py-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none focus-visible:ring-inset ${
           expanded ? 'bg-paper/70' : 'hover:bg-paper/50'
         }`}
       >

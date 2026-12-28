@@ -1,12 +1,18 @@
 import { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { BackLink } from '@/components/BackLink';
 import { PageHeader } from '@/components/PageHeader';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Callout } from '@/components/ui/Callout';
 import { Card } from '@/components/ui/Card';
+import { PRIMARY_LINK_CLASS } from '@/components/ui/link-classes';
 import { Loader } from '@/components/ui/Loader';
 import { ArchiveIcon, PencilIcon } from '@/components/ui/icons';
+import { LoadError } from '@/components/ui/LoadError';
+import { moveTabFocus } from '@/components/ui/tab-keys';
+import { formatDateTime } from '@/lib/date-format';
+import { useLoad } from '@/lib/use-load';
 import { useAppStore } from '@/stores/app-store';
 import { useCurrentUser } from '@/stores/auth-session-store';
 import {
@@ -21,28 +27,23 @@ import {
 import { ArchivedBadge, ReviewStatusBadge, UnreviewedBadge, VersionBadge } from './DossierBadges';
 import { DossierContentView } from './DossierContentView';
 import { ApproveDialog, ArchiveDossierDialog, SendBackDialog } from './DossierDialogs';
-import {
-  currentVersionFromConflict,
-  describeDossierError,
-  isStatusUnchanged,
-} from './dossier-errors';
-import { formatDateTime } from './dossier-format';
+import { describeDossierError } from './dossier-errors';
 import { ArchiveHistory, ReviewHistory, VersionHistory } from './DossierHistory';
-import { BackLink, DossierNotAvailable, LoadError } from './DossierStates';
+import { DossierNotAvailable } from './DossierStates';
 import { EvidenceTab } from './EvidenceList';
-import { PRIMARY_LINK_CLASS } from './link-classes';
 import {
   REVIEW_ACTION_DONE,
   REVIEW_ACTION_LABELS,
   REVIEW_ACTION_TARGETS,
+  opensDialog,
   reviewActionsFor,
+  reviewFailure,
   withdrawBlockedReason,
   type ReviewAction,
 } from './review-actions';
 
 type DialogKind = 'approve' | 'sendBack' | 'archive';
 import { useAuthorName, useDossierAccess } from './use-dossier-access';
-import { useLoad } from './use-load';
 
 const TABS = [
   { id: 'profile', label: 'Profile' },
@@ -135,16 +136,10 @@ function DossierView({ dossier, onChanged }: { dossier: DossierDetail; onChanged
         reloadAll();
       },
       (error) => {
-        if (isStatusUnchanged(error)) {
-          setDialog(null);
-          setReviewNotice(null);
-          reloadAll();
-          return true;
-        }
-        const inDialog = action === 'sendBack' || action === 'approve';
-        if (inDialog && currentVersionFromConflict(error) === null) return false;
+        const failure = reviewFailure(action, error);
+        if (failure === 'dialog') return false;
         setDialog(null);
-        setReviewNotice(describeDossierError(error));
+        setReviewNotice(failure === 'refresh' ? null : describeDossierError(error));
         reloadAll();
         return true;
       },
@@ -164,7 +159,7 @@ function DossierView({ dossier, onChanged }: { dossier: DossierDetail; onChanged
 
   return (
     <section className="space-y-6">
-      <BackLink />
+      <BackLink to="/dossiers" label="All dossiers" />
 
       <PageHeader
         eyebrow="Member dossier"
@@ -183,11 +178,11 @@ function DossierView({ dossier, onChanged }: { dossier: DossierDetail; onChanged
                   disabled={busy}
                   aria-busy={reviewing === action}
                   onClick={() => {
-                    if (action === 'sendBack' || action === 'approve') openDialog(action);
+                    if (opensDialog(action)) openDialog(action);
                     else onReview(action);
                   }}
                 >
-                  {reviewing === action && action !== 'sendBack' && action !== 'approve'
+                  {reviewing === action && !opensDialog(action)
                     ? 'Saving…'
                     : REVIEW_ACTION_LABELS[action]}
                 </Button>
@@ -259,6 +254,7 @@ function DossierView({ dossier, onChanged }: { dossier: DossierDetail; onChanged
       <div
         role="tablist"
         aria-label="Dossier sections"
+        onKeyDown={moveTabFocus}
         className="flex gap-1 overflow-x-auto rounded-xl border border-line bg-white p-1 shadow-card"
       >
         {TABS.map((t) => {
@@ -270,10 +266,13 @@ function DossierView({ dossier, onChanged }: { dossier: DossierDetail; onChanged
               type="button"
               role="tab"
               aria-selected={selected}
-              aria-controls={`panel-${t.id}`}
+              aria-controls={mounted.has(t.id) ? `panel-${t.id}` : undefined}
+              tabIndex={selected ? 0 : -1}
               onClick={() => selectTab(t.id)}
-              className={`shrink-0 cursor-pointer rounded-lg px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none ${
-                selected ? 'bg-navy text-white' : 'text-muted hover:bg-paper hover:text-navy'
+              className={`shrink-0 cursor-pointer rounded-lg px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset ${
+                selected
+                  ? 'bg-navy text-white focus-visible:ring-gold'
+                  : 'text-muted hover:bg-paper hover:text-navy focus-visible:ring-navy'
               }`}
             >
               {t.label}
@@ -301,9 +300,19 @@ function DossierView({ dossier, onChanged }: { dossier: DossierDetail; onChanged
           >
             {id === 'profile' && <DossierContentView content={version} />}
             {id === 'evidence' && <EvidenceTab dossierId={dossier.id} />}
-            {id === 'versions' && <VersionHistory key={revision} dossierId={dossierRef(dossier)} />}
-            {id === 'review' && <ReviewHistory key={revision} dossierId={dossier.id} />}
-            {id === 'archive' && <ArchiveHistory key={revision} dossierId={dossier.id} />}
+            {id === 'versions' && (
+              <VersionHistory
+                key={revision}
+                dossierId={dossierRef(dossier)}
+                authorName={authorName}
+              />
+            )}
+            {id === 'review' && (
+              <ReviewHistory key={revision} dossierId={dossier.id} authorName={authorName} />
+            )}
+            {id === 'archive' && (
+              <ArchiveHistory key={revision} dossierId={dossier.id} authorName={authorName} />
+            )}
           </div>
         ) : null,
       )}
@@ -383,21 +392,26 @@ function DossierView({ dossier, onChanged }: { dossier: DossierDetail; onChanged
   );
 }
 
-export function DossierPage() {
-  const { dossierId = '' } = useParams();
-  const access = useDossierAccess();
+function DossierLoader({ dossierId }: { dossierId: string }) {
   const fetchDossier = useCallback(() => getDossier(dossierId), [dossierId]);
-  const { loaded, reload } = useLoad(fetchDossier);
+  const { loaded, reload } = useLoad(fetchDossier, describeDossierError);
 
-  if (!access.canView) return <DossierNotAvailable reason="no-access" />;
   if (loaded.state === 'loading') return <Loader label="Loading dossier…" />;
   if (loaded.state === 'error') {
     return (
       <section className="space-y-6">
-        <BackLink />
+        <BackLink to="/dossiers" label="All dossiers" />
         <LoadError title="Dossier couldn’t be loaded" message={loaded.message} onRetry={reload} />
       </section>
     );
   }
   return <DossierView dossier={loaded.data} onChanged={reload} />;
+}
+
+export function DossierPage() {
+  const { dossierId = '' } = useParams();
+  const access = useDossierAccess();
+
+  if (!access.canView) return <DossierNotAvailable reason="no-access" />;
+  return <DossierLoader dossierId={dossierId} />;
 }

@@ -3,9 +3,8 @@ import { HeaderStat, PageHeader } from '@/components/PageHeader';
 import { Button } from '@/components/ui/Button';
 import { Callout } from '@/components/ui/Callout';
 import { Loader } from '@/components/ui/Loader';
-// The five-point scale; Abstain is a prediction, not a level of support.
+import { LoadError } from '@/components/ui/LoadError';
 import { YOUR_CALL_STANCES } from '@/data/stances';
-import { LoadError } from '@/features/dossiers/DossierStates';
 import { ruleOrOrdinary } from '@/lib/simulation/thresholds';
 import { useCouncilStore } from '@/stores/council-store';
 import { shownPending, useSessionStore } from '@/stores/session-store';
@@ -23,6 +22,7 @@ export function SessionPage() {
   const input = useSessionStore((s) => s.input);
   const result = useSessionStore((s) => s.result);
   const completedRuns = useSessionStore((s) => s.completedRuns);
+  const restoredRuns = useSessionStore((s) => s.restoredRuns);
   const status = useSessionStore((s) => s.status);
   const run = useSessionStore((s) => s.run);
   const retry = useSessionStore((s) => s.retry);
@@ -62,6 +62,7 @@ export function SessionPage() {
       />
 
       <SessionForm
+        key={restoredRuns}
         defaultValues={formValues ?? defaultSessionValues(members, sessionDefaults)}
         onRun={(values) => void run(values)}
         busy={loading}

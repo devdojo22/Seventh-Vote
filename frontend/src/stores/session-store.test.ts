@@ -94,7 +94,6 @@ function loadCouncil(list = members): void {
   });
 }
 
-/** What a reload leaves: the stores start empty, the tab's sessionStorage stays. */
 function reload(): void {
   useSessionStore.getState().reset();
   useSessionStore.setState({ completedRuns: 0 });
@@ -148,7 +147,7 @@ describe('a partial session run', () => {
     expect(state.result?.runId).toBe(sessionRun().id);
     reload();
     await useSessionStore.getState().restorePending();
-    expect(useSessionStore.getState().pending).toBeNull(); // counted: no longer kept
+    expect(useSessionStore.getState().pending).toBeNull();
   });
 
   it('is not restored for another workspace', async () => {
@@ -200,11 +199,11 @@ describe('a partial session run', () => {
     await useSessionStore.getState().run(edited);
 
     expect(useSessionStore.getState().pending?.runId).toBe(partialRun().id);
-    expect(shownPending(useSessionStore.getState())).toBeNull(); // kept, but not shown beside agenda B
+    expect(shownPending(useSessionStore.getState())).toBeNull();
     reload();
     vi.mocked(getSimulation).mockResolvedValue(partialRun());
     await useSessionStore.getState().restorePending();
-    expect(useSessionStore.getState().pending?.runId).toBe(partialRun().id); // still kept across a reload
+    expect(useSessionStore.getState().pending?.runId).toBe(partialRun().id);
 
     vi.mocked(runSession).mockRejectedValue(new ApiError(502, 'Bad gateway'));
     await useSessionStore.getState().run(edited);
@@ -213,14 +212,14 @@ describe('a partial session run', () => {
 
     expect(vi.mocked(runSession).mock.lastCall?.[0].title).toBe('Edited agenda');
     expect(retrySession).not.toHaveBeenCalled();
-    expect(useSessionStore.getState().pending).toBeNull(); // the new run was counted: it replaces the partial one
+    expect(useSessionStore.getState().pending).toBeNull();
   });
 
   it('is shown only beside its own agenda', async () => {
     await partialSession();
     expect(shownPending(useSessionStore.getState())?.runId).toBe(partialRun().id);
     const { attendance, ...rest } = INPUT;
-    const reordered = { attendance, ...rest }; // the same agenda, keys set in another order
+    const reordered = { attendance, ...rest };
     expect(shownPending({ ...useSessionStore.getState(), input: reordered })).not.toBeNull();
     expect(
       shownPending({ ...useSessionStore.getState(), input: { ...INPUT, title: 'B' } }),
@@ -248,7 +247,7 @@ describe('a partial session run', () => {
     });
     reload();
     await useSessionStore.getState().restorePending();
-    expect(useSessionStore.getState().pending).toBeNull(); // forgotten
+    expect(useSessionStore.getState().pending).toBeNull();
   });
 
   it('is kept when it can’t be checked on restore, says so, and that error’s retry goes to it', async () => {
@@ -263,7 +262,7 @@ describe('a partial session run', () => {
     vi.mocked(retrySession).mockResolvedValue({ state: 'done', run: sessionRun() });
     await useSessionStore.getState().retry();
     expect(retrySession).toHaveBeenCalledWith(partialRun().id, expect.anything());
-    expect(runSession).toHaveBeenCalledTimes(1); // only the first run: no new run
+    expect(runSession).toHaveBeenCalledTimes(1);
   });
 
   it('is dropped when a retry finds the server has ended it', async () => {
@@ -300,13 +299,13 @@ describe('a partial session run', () => {
     });
     await useSessionStore.getState().retryFailedMembers();
 
-    expect(counting).toEqual({ state: 'loading', memberCount: 0 }); // shown as "Counting the vote…"
+    expect(counting).toEqual({ state: 'loading', memberCount: 0 });
     expect(useSessionStore.getState().result?.runId).toBe(sessionRun().id);
   });
 
   it('is counted on retry even when the council changed since the run', async () => {
     await partialSession();
-    loadCouncil([...members, makeMember('gus')]); // a member added after the run: never pitched
+    loadCouncil([...members, makeMember('gus')]);
     vi.mocked(retrySession).mockResolvedValue({ state: 'done', run: sessionRun() });
 
     await useSessionStore.getState().retryFailedMembers();
@@ -314,5 +313,78 @@ describe('a partial session run', () => {
     const state = useSessionStore.getState();
     expect(state.status).toEqual({ state: 'idle' });
     expect(state.result?.runId).toBe(sessionRun().id);
+  });
+});
+
+describe('the restored-run counter that refills the Session form', () => {
+  const restoredRuns = () => useSessionStore.getState().restoredRuns;
+
+  it('is bumped when a kept run is restored, with that run’s agenda as the input', async () => {
+    await partialSession();
+    reload();
+    vi.mocked(getSimulation).mockResolvedValue(partialRun());
+    const before = restoredRuns();
+
+    const restoring = useSessionStore.getState().restorePending();
+    expect(restoredRuns()).toBe(before + 1);
+    expect(useSessionStore.getState().input).toEqual({ ...INPUT, actionType: ORDINARY.id });
+    await restoring;
+
+    expect(restoredRuns()).toBe(before + 1);
+  });
+
+  it('is bumped even when the restored run is then found gone, as its agenda was already put back', async () => {
+    await partialSession();
+    reload();
+    vi.mocked(getSimulation).mockRejectedValue(new ApiError(404, 'Not found'));
+    const before = restoredRuns();
+
+    await useSessionStore.getState().restorePending();
+
+    expect(restoredRuns()).toBe(before + 1);
+    expect(useSessionStore.getState().pending).toBeNull();
+  });
+
+  it('is not bumped when there is no kept run to restore', async () => {
+    const before = restoredRuns();
+
+    await useSessionStore.getState().restorePending();
+
+    expect(restoredRuns()).toBe(before);
+    expect(getSimulation).not.toHaveBeenCalled();
+  });
+
+  it('is not bumped for a kept run from another workspace', async () => {
+    await partialSession();
+    reload();
+    useCouncilStore.setState({ workspaceId: 'ws-2' });
+    const before = restoredRuns();
+
+    await useSessionStore.getState().restorePending();
+
+    expect(restoredRuns()).toBe(before);
+  });
+
+  it('is not bumped when the page already holds the run (navigating back, not reloading)', async () => {
+    await partialSession();
+    const before = restoredRuns();
+
+    await useSessionStore.getState().restorePending();
+
+    expect(restoredRuns()).toBe(before);
+    expect(getSimulation).not.toHaveBeenCalled();
+  });
+
+  it('is not bumped by running, retrying or a partial result, so the form keeps what the user typed', async () => {
+    const before = restoredRuns();
+
+    await partialSession();
+    vi.mocked(retrySession).mockResolvedValue({ state: 'done', run: sessionRun() });
+    await useSessionStore.getState().retryFailedMembers();
+    vi.mocked(runSession).mockResolvedValue({ state: 'done', run: sessionRun() });
+    await useSessionStore.getState().run(INPUT);
+
+    expect(restoredRuns()).toBe(before);
+    expect(useSessionStore.getState().result?.runId).toBe(sessionRun().id);
   });
 });

@@ -5,12 +5,10 @@ import { StancePill } from '@/components/StancePill';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { SMALL_BUTTON_CLASS } from '@/components/ui/link-classes';
 import { Loader } from '@/components/ui/Loader';
+import { LoadError } from '@/components/ui/LoadError';
 import { RadioPillGroup } from '@/components/ui/RadioPillGroup';
-import { formatDateTime } from '@/features/dossiers/dossier-format';
-import { LoadError } from '@/features/dossiers/DossierStates';
-import { SMALL_BUTTON_CLASS } from '@/features/dossiers/link-classes';
-import { useLoad } from '@/features/dossiers/use-load';
 import {
   listSimulations,
   type SimulationKind,
@@ -18,6 +16,8 @@ import {
   type SimulationRunSummary,
 } from '@/features/simulation/simulation-api';
 import { describeSimulationError } from '@/features/simulation/simulation-errors';
+import { formatDateTime } from '@/lib/date-format';
+import { useLoad } from '@/lib/use-load';
 import { useAppStore } from '@/stores/app-store';
 import { kindLabel } from './history-labels';
 
@@ -29,7 +29,6 @@ const FILTER_OPTIONS: { value: KindFilter; label: string }[] = [
   { value: 'prep', label: '1-on-1 Prep' },
 ];
 
-/** Later pages, kept with the first page they follow so a new filter starts over. */
 interface MorePages {
   first: SimulationRunList;
   runs: SimulationRunSummary[];
@@ -40,7 +39,7 @@ export function HistoryPage() {
   const [filter, setFilter] = useState<KindFilter>('all');
   const kind = filter === 'all' ? undefined : filter;
   const fetchFirst = useCallback(() => listSimulations({ kind }), [kind]);
-  const { loaded, reload } = useLoad(fetchFirst);
+  const { loaded, reload } = useLoad(fetchFirst, describeSimulationError);
   const [more, setMore] = useState<MorePages | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const showToast = useAppStore((s) => s.showToast);
@@ -57,7 +56,7 @@ export function HistoryPage() {
       const page = await listSimulations({ kind, before: next });
       setMore({ first, runs: [...(extra?.runs ?? []), ...page.results], next: page.next });
     } catch (error) {
-      showToast(describeSimulationError(error));
+      showToast(describeSimulationError(error), 'error');
     } finally {
       setLoadingMore(false);
     }

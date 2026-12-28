@@ -5,6 +5,8 @@ import type { SimulationAnswer, SimulationCitation } from '@/features/simulation
 import { movabilityOf } from '@/features/session/session-analysis';
 import { resultNotices, type ResultNotice } from '@/features/session/results/result-notices';
 import {
+  headlineTone,
+  isMovable,
   outcomeHeadline,
   outcomeText,
   outreachNote,
@@ -74,7 +76,7 @@ export interface ReportWhip {
     key: WhipGroup;
     label: string;
     stance: StanceLabel | null;
-    names: string[];
+    names: { name: string; note: Exclude<AttendanceStatus, 'present'> | null }[];
     countsTowardGoal: boolean;
   }[];
   flipPath: { needed: number; members: ReportPivotalMember[] } | null;
@@ -145,9 +147,10 @@ function whipSection(analysis: SessionAnalysis): ReportWhip {
       key,
       label,
       stance,
-      names: rows.map((r) =>
-        r.participation === 'present' ? r.member.name : `${r.member.name} (${r.participation})`,
-      ),
+      names: rows.map((r) => ({
+        name: r.member.name,
+        note: r.participation === 'present' ? null : r.participation,
+      })),
       countsTowardGoal,
     })),
     flipPath: showsFlipPath(analysis)
@@ -159,7 +162,7 @@ function whipSection(analysis: SessionAnalysis): ReportWhip {
             stance: row.stance,
             priority: movabilityOf(analysis, row),
             lever: row.answer.levers[0] ?? null,
-            movable: !row.stance.startsWith('Strong'),
+            movable: isMovable(row.stance),
           })),
         }
       : null,
@@ -193,7 +196,7 @@ export function buildSessionReport(
             stance: row.stance,
             priority,
             lever: row.answer.levers[0] ?? null,
-            movable: !row.stance.startsWith('Strong'),
+            movable: isMovable(row.stance),
           })),
           footnote: pivotalFootnote(analysis),
         };
@@ -219,14 +222,7 @@ export function buildSessionReport(
           headline: outcomeHeadline(analysis),
           detail:
             outcome === 'unreachable' || outcome === 'no_quorum' ? null : outcomeText(analysis),
-          tone:
-            outcome === 'unreachable' || outcome === 'no_quorum'
-              ? 'negative'
-              : analysis.evidenceGap.decisive
-                ? 'attention'
-                : outcome === 'met'
-                  ? 'positive'
-                  : 'negative',
+          tone: headlineTone(analysis),
         },
     threshold: { label: threshold.label, note: threshold.note },
     notices: resultNotices(analysis, config.procedure.oneShotStakes),
@@ -260,20 +256,4 @@ export function buildSessionReport(
     })),
     disclaimer: REPORT_DISCLAIMER,
   };
-}
-
-export function reportFileName(report: Pick<SessionReport, 'title' | 'generatedAt'>): string {
-  const slug = report.title
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-    .replace(/-+$/, '');
-  const day = [
-    report.generatedAt.getFullYear(),
-    String(report.generatedAt.getMonth() + 1).padStart(2, '0'),
-    String(report.generatedAt.getDate()).padStart(2, '0'),
-  ].join('-');
-  return `seventh-vote-${slug || 'session'}-${day}.pdf`;
 }

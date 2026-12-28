@@ -11,7 +11,7 @@ import {
   SearchIcon,
   type IconProps,
 } from '@/components/ui/icons';
-import { PRIMARY_LINK_CLASS } from '@/features/dossiers/link-classes';
+import { PRIMARY_LINK_CLASS } from '@/components/ui/link-classes';
 import {
   MEMBER_SORTS,
   type MemberSortKey,
@@ -25,7 +25,7 @@ const SESSION_PATH = '/session';
 const SEGMENT_GROUP_CLASS = 'flex shrink-0 gap-0.5 overflow-x-auto rounded-xl bg-paper p-1';
 
 function segmentClass(selected: boolean): string {
-  return `inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none ${
+  return `inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none ${
     selected
       ? 'bg-white font-semibold text-navy shadow-card'
       : 'font-medium text-muted hover:text-navy'

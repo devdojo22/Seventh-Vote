@@ -36,7 +36,7 @@ function useReportDownload(analysis: SessionAnalysis, input: SessionInput) {
       const { downloadSessionReport } = await import('../report/download-session-report');
       await downloadSessionReport(report);
     } catch {
-      showToast('The PDF couldn’t be created. Try again.');
+      showToast('The PDF couldn’t be created. Try again.', 'error');
     } finally {
       setPreparing(false);
     }
@@ -56,7 +56,7 @@ export function SessionResults({
   const { rows, rule, voting, notVoting, outcome } = analysis;
   const isConsent = outcome === 'consent';
   const notices = resultNotices(analysis, oneShot);
-  const actualByMember = comparisonByMember(useSessionStore((s) => s.comparison)); // M5/05
+  const actualByMember = comparisonByMember(useSessionStore((s) => s.comparison));
 
   return (
     <div className="space-y-8">

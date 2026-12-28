@@ -1,8 +1,9 @@
 import { useState, type ComponentProps } from 'react';
+import { Link } from 'react-router';
 import { Callout } from '@/components/ui/Callout';
 import { CONTROL_CLASS } from '@/components/ui/Field';
 import { INPUT_ICON_CLASS } from '@/components/ui/IconInput';
-import { EyeIcon, EyeOffIcon, LockIcon } from '@/components/ui/icons';
+import { ArrowLeftIcon, EyeIcon, EyeOffIcon, LockIcon } from '@/components/ui/icons';
 
 export function PasswordInput({
   id,
@@ -24,7 +25,7 @@ export function PasswordInput({
         onClick={() => setVisible((v) => !v)}
         aria-label={visible ? 'Hide password' : 'Show password'}
         aria-controls={id}
-        className="absolute top-1/2 right-2 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-navy focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none"
+        className="absolute top-1/2 right-2 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-paper hover:text-navy focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
       >
         {visible ? <EyeOffIcon className="size-[18px]" /> : <EyeIcon className="size-[18px]" />}
       </button>
@@ -82,7 +83,18 @@ export function Spinner() {
 }
 
 export const TEXT_LINK_CLASS =
-  'cursor-pointer rounded font-semibold text-navy underline decoration-gold/50 decoration-2 underline-offset-4 transition-colors hover:decoration-gold focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none';
+  'cursor-pointer rounded font-semibold text-navy underline decoration-gold/50 decoration-2 underline-offset-4 transition-colors hover:decoration-gold focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none';
 
 export const PRIMARY_LINK_CLASS =
-  'inline-flex w-full items-center justify-center rounded-xl bg-navy px-5 py-2.5 text-sm font-semibold text-white shadow-card transition-all hover:bg-navy2 focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:outline-none';
+  'inline-flex w-full items-center justify-center rounded-xl bg-navy px-5 py-2.5 text-sm font-semibold text-white shadow-card transition-all hover:bg-navy2 focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2 focus-visible:outline-none';
+
+export function BackToSignInLink() {
+  return (
+    <p className="mt-6 text-center text-sm">
+      <Link to="/login" className={`inline-flex items-center gap-1.5 ${TEXT_LINK_CLASS}`}>
+        <ArrowLeftIcon className="size-4" />
+        Back to sign in
+      </Link>
+    </p>
+  );
+}

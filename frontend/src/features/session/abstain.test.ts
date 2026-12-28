@@ -1,5 +1,3 @@
-// Abstain, identify-only: the UI names members predicted to abstain and shows how they are counted, while
-// the vote math stays the server's (services/api/simulation/tests/test_abstain.py).
 import { describe, expect, it } from 'vitest';
 import { testCouncilConfig } from '@/test/council-fixtures';
 import { YOUR_CALL_STANCES } from '@/data/stances';
@@ -21,7 +19,6 @@ import { toSessionAnalysis } from './session-analysis';
 import { PREDICTED_VOTE_LABELS } from './session-comparison';
 import { whipCopy, whipFootnote, whipGroups } from './whip-summary';
 
-/** The fixture session with Eli predicted to abstain instead of undecided. */
 function abstainingAnalysis(abstainers = [eli.uuid], rule = 'present'): ServerSessionAnalysis {
   const base = serverAnalysis();
   return serverAnalysis({
@@ -137,7 +134,6 @@ describe('abstention notice', () => {
 });
 
 describe('when blocking (option A: an abstention counts toward the block)', () => {
-  /** Eli abstains on an ask to block; the server counted him toward the block (likely, not secured). */
   function blockingRun(rule = 'present', basis: 'present' | 'consent' = 'present'): SessionRun {
     const base = abstainingAnalysis([eli.uuid], rule);
     const analysis: ServerSessionAnalysis = {
@@ -217,7 +213,9 @@ describe('session report', () => {
       'One member predicted to abstain',
     );
     expect(r.tally.find((s) => s.key === 'Abstain')?.count).toBe(1);
-    expect(r.whip?.groups.find((g) => g.key === 'abstaining')?.names).toEqual(['Member eli']);
+    expect(r.whip?.groups.find((g) => g.key === 'abstaining')?.names).toEqual([
+      { name: 'Member eli', note: null },
+    ]);
   });
 
   it('has none of them when nobody abstains', () => {

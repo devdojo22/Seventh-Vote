@@ -4,15 +4,15 @@ import { Callout } from '@/components/ui/Callout';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ExternalLinkIcon, PencilIcon, PlusIcon, CloseIcon } from '@/components/ui/icons';
+import { SMALL_BUTTON_CLASS } from '@/components/ui/link-classes';
 import { Loader } from '@/components/ui/Loader';
+import { LoadError } from '@/components/ui/LoadError';
 import { LeadershipBanner } from '@/features/chamber/ChamberHeader';
-import { describeDossierError } from '@/features/dossiers/dossier-errors';
-import { SMALL_BUTTON_CLASS } from '@/features/dossiers/link-classes';
+import { formatCalendarDate } from '@/lib/date-format';
 import { isHttpUrl } from '@/lib/url';
 import { useAppStore } from '@/stores/app-store';
 import { useCouncilStore } from '@/stores/council-store';
 import {
-  formatDate,
   formatTerm,
   nextChangeDate,
   OFFICE_LABELS,
@@ -25,6 +25,7 @@ import {
   type OfficerTerm,
   type TermStatus,
 } from './council-leadership';
+import { describeOfficerError } from './officer-errors';
 import { createOfficer, deleteOfficer, listOfficers, updateOfficer } from './officers-api';
 import { OfficerTermDialog, type MemberOption } from './OfficerTermDialog';
 import { RemoveTermDialog } from './RemoveTermDialog';
@@ -36,7 +37,7 @@ const STATUS_BADGE_CLASSES: Record<TermStatus, string> = {
 };
 
 const TOGGLE_BASE =
-  'min-h-10 cursor-pointer rounded-lg px-3.5 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none';
+  'min-h-10 cursor-pointer rounded-lg px-3.5 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-offset-2 focus-visible:outline-none';
 
 type DialogState =
   | { mode: 'closed' }
@@ -44,11 +45,29 @@ type DialogState =
   | { mode: 'edit'; term: OfficerTerm }
   | { mode: 'remove'; term: OfficerTerm };
 
+export function CouncilLeadershipUnavailable({ workspaceName }: { workspaceName: string }) {
+  return (
+    <section aria-labelledby="leadership-title" className="space-y-4">
+      <h2
+        id="leadership-title"
+        className="font-display text-2xl font-bold tracking-tight text-navy"
+      >
+        Council leadership
+      </h2>
+      <Callout>
+        Council officers can only be shown for the workspace you’re working in. Switch to{' '}
+        {workspaceName} to see or manage its officers.
+      </Callout>
+    </section>
+  );
+}
+
 export function CouncilLeadershipSection({ canConfigure }: { canConfigure: boolean }) {
   const members = useCouncilStore((s) => s.members);
   const showToast = useAppStore((s) => s.showToast);
   const [terms, setTerms] = useState<OfficerTerm[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -57,13 +76,13 @@ export function CouncilLeadershipSection({ canConfigure }: { canConfigure: boole
         if (active) setTerms(list);
       },
       (error: unknown) => {
-        if (active) setLoadError(describeDossierError(error));
+        if (active) setLoadError(describeOfficerError(error));
       },
     );
     return () => {
       active = false;
     };
-  }, []);
+  }, [attempt]);
   const [dialog, setDialog] = useState<DialogState>({ mode: 'closed' });
   const [previewNext, setPreviewNext] = useState(false);
 
@@ -131,12 +150,15 @@ export function CouncilLeadershipSection({ canConfigure }: { canConfigure: boole
         )}
       </div>
 
-      <Callout>
-        The Chamber page doesn’t read this list yet; it still shows its current leadership.
-      </Callout>
-
       {loadError ? (
-        <Callout title="Council officers couldn’t be loaded">{loadError}</Callout>
+        <LoadError
+          title="Council officers couldn’t be loaded"
+          message={loadError}
+          onRetry={() => {
+            setLoadError(null);
+            setAttempt((a) => a + 1);
+          }}
+        />
       ) : terms === null ? (
         <Loader label="Loading council officers…" />
       ) : terms.length === 0 ? (
@@ -157,8 +179,8 @@ export function CouncilLeadershipSection({ canConfigure }: { canConfigure: boole
                   className="flex gap-1 self-start rounded-xl border border-line bg-white p-1 sm:self-auto"
                 >
                   {[
-                    { next: false, label: `Today · ${formatDate(today)}` },
-                    { next: true, label: `From ${formatDate(nextChange)}` },
+                    { next: false, label: `Today · ${formatCalendarDate(today)}` },
+                    { next: true, label: `From ${formatCalendarDate(nextChange)}` },
                   ].map((option) => {
                     const pressed = option.next === previewNext;
                     return (
@@ -180,7 +202,7 @@ export function CouncilLeadershipSection({ canConfigure }: { canConfigure: boole
             {vacant.length > 0 && (
               <Callout>
                 No {vacant.map((o) => OFFICE_LABELS[o]).join(' or ')} is set for{' '}
-                {formatDate(previewDate)}. Add one if the council confirms it.
+                {formatCalendarDate(previewDate)}. Add one if the council confirms it.
               </Callout>
             )}
           </div>

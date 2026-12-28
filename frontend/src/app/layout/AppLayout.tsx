@@ -76,8 +76,6 @@ export function AppLayout() {
           <div className="mx-auto max-w-6xl">
             <WorkspaceBar />
           </div>
-          {/* Keyed on the workspace too: a switch remounts the page, so it loads the new workspace's
-              data and nothing from the previous one stays on screen or in a form. */}
           {inSync ? (
             <div
               key={`${workspaceId ?? 'none'}:${pathname}`}

@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { CONTROL_CLASS, FieldError, LABEL_CLASS } from '@/components/ui/Field';
+import { CONTROL_CLASS, ErrorMessage, FieldError, LABEL_CLASS } from '@/components/ui/Field';
 import { CloseIcon, MinusIcon, PlusIcon } from '@/components/ui/icons';
 import { MODAL_CLOSE_BUTTON_CLASS, Modal } from '@/components/ui/Modal';
 import { updateSeatLimit, type AdminWorkspace } from './access-api';
@@ -19,7 +19,7 @@ import {
 const INPUT_ID = 'seat-limit-input';
 
 const STEP_BUTTON_CLASS =
-  'grid size-12 shrink-0 cursor-pointer place-items-center rounded-xl border border-line bg-white text-navy shadow-card transition-colors hover:border-navy/25 hover:bg-paper focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
+  'grid size-12 shrink-0 cursor-pointer place-items-center rounded-xl border border-line bg-white text-navy shadow-card transition-colors hover:border-navy/25 hover:bg-paper focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40';
 
 type ParsedLimit = { ok: true; limit: number | null } | { ok: false; message: string };
 
@@ -55,7 +55,6 @@ export function SeatLimitDialog({
 }) {
   const { seatLimit, seatsUsed, activeAffiliates, pendingInvitations } = workspace.affiliateSeats;
   const [draft, setDraft] = useState(seatLimit === null ? '' : String(seatLimit));
-  // The number to come back to when "Unlimited" is unticked.
   const [lastNumber, setLastNumber] = useState(String(seatLimit ?? seatsUsed));
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -117,7 +116,7 @@ export function SeatLimitDialog({
   if (confirming && parsed.ok && parsed.limit !== null) {
     const limit = parsed.limit;
     return (
-      <Modal labelledBy="seat-limit-title" onClose={onClose}>
+      <Modal labelledBy="seat-limit-title" onClose={onClose} focusKey="confirm">
         <div className="grid gap-4 p-5 sm:p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -133,11 +132,7 @@ export function SeatLimitDialog({
           <p className="text-sm leading-relaxed text-muted">
             {lowerLimitWarning(seatsUsed, limit)}
           </p>
-          {error && (
-            <p role="alert" className="text-xs font-semibold text-brick">
-              {error}
-            </p>
-          )}
+          <ErrorMessage message={error} />
           <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
             <Button
               variant="secondary"
@@ -160,7 +155,7 @@ export function SeatLimitDialog({
   const invalid = !parsed.ok;
 
   return (
-    <Modal labelledBy="seat-limit-title" onClose={onClose}>
+    <Modal labelledBy="seat-limit-title" onClose={onClose} focusKey="edit">
       <form
         noValidate
         className="grid max-h-[100dvh] gap-4 overflow-y-auto p-5 sm:max-h-[calc(100dvh-3rem)] sm:p-6"
@@ -269,11 +264,7 @@ export function SeatLimitDialog({
           </div>
         )}
 
-        {error && (
-          <p role="alert" className="text-xs font-semibold text-brick">
-            {error}
-          </p>
-        )}
+        <ErrorMessage message={error} />
 
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onClose} disabled={busy}>

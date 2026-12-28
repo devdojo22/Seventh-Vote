@@ -20,7 +20,7 @@ export function MemberRow({ member, onOpen }: MemberRowProps) {
   return (
     <button
       type="button"
-      className="group flex w-full cursor-pointer flex-col gap-3 p-4 text-left transition-colors hover:bg-paper/60 focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none focus-visible:ring-inset sm:flex-row sm:items-center sm:gap-4 sm:px-5"
+      className="group flex w-full cursor-pointer flex-col gap-3 p-4 text-left transition-colors hover:bg-paper/60 focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none focus-visible:ring-inset sm:flex-row sm:items-center sm:gap-4 sm:px-5"
       onClick={() => onOpen(member.id)}
     >
       <span className="flex min-w-0 items-center gap-3 sm:w-64 sm:shrink-0">

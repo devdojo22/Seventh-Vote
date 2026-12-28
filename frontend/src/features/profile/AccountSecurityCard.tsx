@@ -5,8 +5,8 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { CheckCircleIcon, LockIcon, ShieldIcon, SourceDocIcon } from '@/components/ui/icons';
-import { formatDate } from '@/features/access/access-labels';
 import { describedBy } from '@/lib/aria';
+import { formatLocalDate } from '@/lib/date-format';
 import {
   AuthNotice,
   PasswordInput,
@@ -14,7 +14,7 @@ import {
   type AuthNoticeContent,
 } from '@/features/auth/AuthControls';
 import { describeChangePasswordError } from '@/features/auth/auth-errors';
-import { PASSWORD_MIN_LENGTH } from '@/features/auth/auth-schema';
+import { MFA_CODE_LENGTH, PASSWORD_MIN_LENGTH } from '@/features/auth/auth-schema';
 import { changeOwnPassword } from '@/features/auth/auth-session';
 import { PasswordStrengthMeter } from '@/features/auth/PasswordStrengthMeter';
 import { useCurrentUser } from '@/stores/auth-session-store';
@@ -67,8 +67,6 @@ export function AccountSecurityCard() {
     inFlight.current = true;
     setPasswordNotice(null);
     try {
-      // The server signs out every session and returns a new one for this tab. Nothing to show if this tab
-      // was signed out (or signed in as someone else) meanwhile: the route guard has already moved on.
       if (!(await changeOwnPassword(values))) return;
       reset();
       setPasswordNotice(PASSWORD_CHANGED);
@@ -104,11 +102,10 @@ export function AccountSecurityCard() {
               </Badge>
             </div>
             <p className="mt-2 text-[13px] leading-relaxed text-muted">
-              Every sign-in asks for an 8-digit code sent to{' '}
+              Every sign-in asks for an {MFA_CODE_LENGTH}-digit code sent to{' '}
               <strong className="font-semibold break-all text-navy">{user.email}</strong> after your
               password.
-              {user.emailVerifiedAt &&
-                ` Email verified ${formatDate(user.emailVerifiedAt.slice(0, 10))}.`}
+              {user.emailVerifiedAt && ` Email verified ${formatLocalDate(user.emailVerifiedAt)}.`}
             </p>
           </div>
         </div>

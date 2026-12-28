@@ -15,13 +15,19 @@ import { Button } from '@/components/ui/Button';
 import { Callout } from '@/components/ui/Callout';
 import { Card } from '@/components/ui/Card';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { CONTROL_CLASS, Field } from '@/components/ui/Field';
+import { CONTROL_CLASS, ErrorMessage, Field } from '@/components/ui/Field';
 import { CloseIcon, PlusIcon } from '@/components/ui/icons';
+import { SMALL_BUTTON_CLASS } from '@/components/ui/link-classes';
 import { Loader } from '@/components/ui/Loader';
-import { CouncilLeadershipSection } from '@/features/leadership/CouncilLeadershipSection';
+import { LoadError } from '@/components/ui/LoadError';
+import { canShowOfficersFor } from '@/features/leadership/council-leadership';
+import {
+  CouncilLeadershipSection,
+  CouncilLeadershipUnavailable,
+} from '@/features/leadership/CouncilLeadershipSection';
 import { describedBy } from '@/lib/aria';
 import { useAppStore } from '@/stores/app-store';
-import { SMALL_BUTTON_CLASS } from '../dossiers/link-classes';
+import { useCurrentUser } from '@/stores/auth-session-store';
 import {
   getWorkspaceSettings,
   RECUSAL_MODES,
@@ -52,7 +58,7 @@ type Loaded =
 
 const SELECT_CLASS = `${CONTROL_CLASS} cursor-pointer`;
 const REMOVE_BUTTON_CLASS =
-  'grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-brick-bg hover:text-brick focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none';
+  'grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-muted transition-colors hover:bg-brick-bg hover:text-brick focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none';
 
 const fieldDescribedBy = (id: string, hint: boolean, error: string | undefined) =>
   describedBy(hint && `${id}-hint`, error && `${id}-error`);
@@ -424,11 +430,7 @@ function VoteRulesForm({
               />
             ))}
           </ul>
-          {errors.actions?.message && (
-            <p role="alert" className="text-xs font-semibold text-brick">
-              {errors.actions.message}
-            </p>
-          )}
+          <ErrorMessage message={errors.actions?.message} />
           <button
             type="button"
             className={`${SMALL_BUTTON_CLASS} self-start`}
@@ -445,11 +447,7 @@ function VoteRulesForm({
           <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
             {isSubmitting ? 'Saving…' : 'Save vote rules'}
           </Button>
-          {error && (
-            <p role="alert" className="text-xs font-semibold text-brick">
-              {error}
-            </p>
-          )}
+          <ErrorMessage message={error} />
         </div>
       </form>
     </Card>
@@ -458,7 +456,9 @@ function VoteRulesForm({
 
 export function WorkspaceSettingsPage() {
   const { workspaceId = '' } = useParams();
+  const activeWorkspaceId = useCurrentUser().activeWorkspaceId;
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -472,7 +472,12 @@ export function WorkspaceSettingsPage() {
     return () => {
       active = false;
     };
-  }, [workspaceId]);
+  }, [workspaceId, attempt]);
+
+  const retry = () => {
+    setLoaded({ state: 'loading' });
+    setAttempt((a) => a + 1);
+  };
 
   return (
     <section className="space-y-8">
@@ -484,15 +489,13 @@ export function WorkspaceSettingsPage() {
 
       {loaded.state === 'loading' && <Loader label="Loading settings…" />}
       {loaded.state === 'error' && (
-        <Callout title="Settings couldn’t be loaded">{loaded.message}</Callout>
+        <LoadError title="Settings couldn’t be loaded" message={loaded.message} onRetry={retry} />
       )}
       {loaded.state === 'ready' && (
         <>
           <RulesSummary settings={loaded.settings} />
           {loaded.settings.canConfigure && (
             <>
-              {/* Each form is keyed on its own saved data, not updatedAt (which both saves change): saving one
-                  resets that form to what was saved and leaves the other's unsaved edits alone. */}
               <VoteRulesForm
                 key={JSON.stringify([loaded.settings.voteRules, loaded.settings.voteProcedure])}
                 settings={loaded.settings}
@@ -505,7 +508,11 @@ export function WorkspaceSettingsPage() {
               />
             </>
           )}
-          <CouncilLeadershipSection canConfigure={loaded.settings.canConfigure} />
+          {canShowOfficersFor(loaded.settings.workspaceId, activeWorkspaceId) ? (
+            <CouncilLeadershipSection canConfigure={loaded.settings.canConfigure} />
+          ) : (
+            <CouncilLeadershipUnavailable workspaceName={loaded.settings.name} />
+          )}
         </>
       )}
     </section>

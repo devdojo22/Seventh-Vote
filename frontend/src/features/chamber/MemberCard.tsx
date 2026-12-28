@@ -22,7 +22,7 @@ export function MemberCard({ member, onOpen }: MemberCardProps) {
   return (
     <button
       type="button"
-      className="group relative flex min-w-0 cursor-pointer flex-col rounded-2xl border border-line bg-white p-6 text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-navy/20 hover:shadow-elevated focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none"
+      className="group relative flex min-w-0 cursor-pointer flex-col rounded-2xl border border-line bg-white p-6 text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-navy/20 hover:shadow-elevated focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none"
       onClick={() => onOpen(member.id)}
     >
       <span className="flex items-start gap-3.5">

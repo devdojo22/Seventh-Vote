@@ -2,7 +2,6 @@ import { isHttpUrl } from '@/lib/url';
 import type { MayorPosture, Member, PoliticalStyle, TwinVoice } from '@/types/member';
 import type { Citation } from '@/types/simulation';
 
-// M6: record depth and mayor posture come from the API (member.record_depth, member.mayor_posture).
 export type { MayorPosture, RecordDepthLabel } from '@/types/member';
 
 const MAX_DOSSIER_SOURCES = 15;
@@ -37,18 +36,6 @@ export const POSTURE_CLASSES: Record<MayorPosture, string> = {
   critic: 'bg-brick-bg text-brick',
   independent: 'bg-steel-bg text-steel',
 };
-
-export const UNREVIEWED_EXPLANATION =
-  'No version of their dossier has been approved yet, so the simulation uses their latest saved version. ' +
-  'Once a version is approved, the simulation uses that one.';
-
-export function unreviewedSummary(members: readonly Member[]): string | null {
-  const unreviewed = members.filter((m) => m.basis === 'unreviewed').length;
-  if (unreviewed === 0) return null;
-  const verb = unreviewed === 1 ? 'member is' : 'members are';
-  const noun = unreviewed === 1 ? 'an unreviewed draft' : 'unreviewed drafts';
-  return `${String(unreviewed)} of ${String(members.length)} ${verb} based on ${noun}.`;
-}
 
 export function primaryRole(member: Member): string {
   if (!NO_LEADERSHIP_ROLE.test(member.leadership_role)) return member.leadership_role;

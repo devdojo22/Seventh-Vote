@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { REVIEW_ACTION_TARGETS, reviewActionsFor, withdrawBlockedReason } from './review-actions';
+import { ApiError, NetworkError } from '@/lib/api/http';
+import {
+  opensDialog,
+  REVIEW_ACTION_TARGETS,
+  reviewActionsFor,
+  reviewFailure,
+  withdrawBlockedReason,
+  type ReviewAction,
+} from './review-actions';
 
 const ME = 'user-me';
 const SOMEONE = 'user-other';
@@ -66,5 +74,51 @@ describe('withdrawBlockedReason', () => {
     expect(withdrawBlockedReason(inReviewBy(SOMEONE), viewer, ME)).toBeNull();
     expect(withdrawBlockedReason(draft, viewer, ME)).toBeNull();
     expect(withdrawBlockedReason(approved, viewer, ME)).toBeNull();
+  });
+});
+
+const ALL_ACTIONS: ReviewAction[] = ['submit', 'withdraw', 'approve', 'sendBack'];
+const statusUnchanged = new ApiError(409, 'Already in that status.', { code: 'status_unchanged' });
+const versionConflict = new ApiError(409, 'A newer version exists.', {
+  code: 'version_conflict',
+  details: { currentVersionNo: 4 },
+});
+const forbidden = new ApiError(403, 'Not allowed.');
+
+describe('opensDialog', () => {
+  it('is true only for approve and send back', () => {
+    expect(ALL_ACTIONS.filter(opensDialog)).toEqual(['approve', 'sendBack']);
+  });
+});
+
+describe('reviewFailure', () => {
+  it('a status that was already set just refreshes, whatever the action', () => {
+    for (const action of ALL_ACTIONS) {
+      expect(reviewFailure(action, statusUnchanged)).toBe('refresh');
+    }
+  });
+
+  it('approve or send back failing without a version conflict stays in the dialog', () => {
+    expect(reviewFailure('approve', forbidden)).toBe('dialog');
+    expect(reviewFailure('sendBack', forbidden)).toBe('dialog');
+    expect(reviewFailure('approve', new NetworkError('Network request failed'))).toBe('dialog');
+  });
+
+  it('approve or send back hitting a newer version closes the dialog with a notice', () => {
+    expect(reviewFailure('approve', versionConflict)).toBe('notice');
+    expect(reviewFailure('sendBack', versionConflict)).toBe('notice');
+  });
+
+  it('submit and withdraw have no dialog, so any failure is a notice', () => {
+    for (const error of [forbidden, versionConflict, new NetworkError('Network request failed')]) {
+      expect(reviewFailure('submit', error)).toBe('notice');
+      expect(reviewFailure('withdraw', error)).toBe('notice');
+    }
+  });
+
+  it('a version conflict without a readable version number counts as no conflict', () => {
+    const unreadable = new ApiError(409, 'Conflict.', { code: 'version_conflict', details: {} });
+    expect(reviewFailure('approve', unreadable)).toBe('dialog');
+    expect(reviewFailure('submit', unreadable)).toBe('notice');
   });
 });

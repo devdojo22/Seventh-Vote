@@ -4,7 +4,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Badge } from '@/components/ui/Badge';
 import { BulletList } from '@/components/ui/BulletList';
 import { ChevronDownIcon } from '@/components/ui/icons';
-import { UnreviewedBadge } from '@/features/dossiers/DossierBadges'; // M4/01
+import { UnreviewedBadge } from '@/features/dossiers/DossierBadges';
 import { SimulationChecks } from '@/features/simulation/SimulationChecks';
 import { NOT_A_QUOTE, NOTHING_IN_EVIDENCE } from '@/features/simulation/simulation-text';
 import type { MemberComparison, MemberRow } from '@/types/simulation';
@@ -51,7 +51,7 @@ export function MemberReadCard({
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen((o) => !o)}
-          className="grid w-full cursor-pointer grid-cols-[1fr_auto] items-center gap-x-5 gap-y-2.5 px-4 py-4 text-left select-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-inset focus-visible:outline-none sm:px-5 lg:grid-cols-[minmax(0,1fr)_17rem_minmax(0,1.15fr)_auto]"
+          className="grid w-full cursor-pointer grid-cols-[1fr_auto] items-center gap-x-5 gap-y-2.5 px-4 py-4 text-left select-none focus-visible:ring-2 focus-visible:ring-navy focus-visible:ring-inset focus-visible:outline-none sm:px-5 lg:grid-cols-[minmax(0,1fr)_17rem_minmax(0,1.15fr)_auto]"
         >
           <span className="flex min-w-0 items-center gap-3.5">
             <Avatar name={row.member.name} size="md" />

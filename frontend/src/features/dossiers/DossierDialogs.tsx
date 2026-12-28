@@ -1,19 +1,9 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
-import { CONTROL_CLASS, Field } from '@/components/ui/Field';
+import { CONTROL_CLASS, ErrorMessage, Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
 
 export const REVIEW_NOTE_MAX = 500;
-
-function DialogError({ message }: { message: string | null }) {
-  if (!message) return null;
-  return (
-    <p role="alert" className="text-xs font-semibold text-brick">
-      {message}
-    </p>
-  );
-}
-
 
 export function SendBackDialog({
   name,
@@ -81,7 +71,7 @@ export function SendBackDialog({
           />
         </Field>
 
-        <DialogError message={error} />
+        <ErrorMessage message={error} />
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onCancel}>
             Cancel
@@ -139,7 +129,7 @@ export function ApproveDialog({
             )}
           </ul>
         )}
-        <DialogError message={error} />
+        <ErrorMessage message={error} />
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onCancel} data-autofocus>
             Cancel
@@ -204,7 +194,7 @@ export function ArchiveDossierDialog({
           its review history are kept, and it can still be opened read-only from the Archived list,
           where it can be restored.
         </p>
-        <DialogError message={error} />
+        <ErrorMessage message={error} />
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onCancel} data-autofocus>
             Cancel

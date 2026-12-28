@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { ApiError, NetworkError } from '@/lib/api/http';
 import type { DossierContent } from './dossier-api';
 import {
   dossierFormSchema,
   fromFormValues,
   sameContent,
+  saveFailure,
   toFormField,
   toFormValues,
 } from './dossier-form';
@@ -69,7 +71,6 @@ const CONTENT: DossierContent = {
   dataGaps: ['No 2025 attendance record'],
 };
 
-/** What the editor submits after the user changed nothing but the note. */
 function resubmitted(content: DossierContent | null) {
   return { ...toFormValues(content), changeNote: 'Checked sources' };
 }
@@ -190,5 +191,60 @@ describe('sameContent', () => {
     const reordered = Object.fromEntries(Object.entries(sent).reverse());
     expect(sameContent(sent, { ...sent, ...reordered })).toBe(true);
     expect(sameContent(sent, { ...sent, profile: 'Different' })).toBe(false);
+  });
+});
+
+describe('saveFailure', () => {
+  it('maps the fields the API rejected to the form’s, in order, leaving out those it has no field for', () => {
+    const error = new ApiError(400, 'Validation failed', {
+      code: 'validation_error',
+      details: {
+        changeNote: ['This field may not be blank.'],
+        content: {
+          keyRecords: [{ lineageId: ['Unknown record.'] }, { sourceUrl: ['Enter a valid URL.'] }],
+          dataGaps: { '1': ['Too long.'] },
+          unknownSection: ['Not a field.'],
+          non_field_errors: ['Something about the whole dossier.'],
+        },
+        member: { photoUrl: ['Not a field either.'] },
+      },
+    });
+    expect(saveFailure(error)).toEqual({
+      fields: [
+        { field: 'changeNote', message: 'This field may not be blank.' },
+        { field: 'keyRecords.1.sourceUrl', message: 'Enter a valid URL.' },
+        { field: 'dataGaps.1.value', message: 'Too long.' },
+      ],
+      newerVersion: null,
+    });
+  });
+
+  it('reports the version someone else saved meanwhile, with no fields', () => {
+    const conflict = new ApiError(409, 'A newer version exists.', {
+      code: 'version_conflict',
+      details: { currentVersionNo: 4 },
+    });
+    expect(saveFailure(conflict)).toEqual({ fields: [], newerVersion: 4 });
+  });
+
+  it('reports both when a validation error also carries a conflict', () => {
+    const both = new ApiError(400, 'Validation failed', {
+      code: 'version_conflict',
+      details: { currentVersionNo: 7, changeNote: ['Too long.'] },
+    });
+    expect(saveFailure(both)).toEqual({
+      fields: [{ field: 'changeNote', message: 'Too long.' }],
+      newerVersion: 7,
+    });
+  });
+
+  it('has nothing to show on the form for other failures', () => {
+    const nothing = { fields: [], newerVersion: null };
+    expect(saveFailure(new NetworkError('Network request failed'))).toEqual(nothing);
+    expect(saveFailure(new Error('unexpected'))).toEqual(nothing);
+    expect(saveFailure(new ApiError(500, 'Server error', { details: { name: ['x'] } }))).toEqual(
+      nothing,
+    );
+    expect(saveFailure(new ApiError(400, 'Bad request'))).toEqual(nothing);
   });
 });

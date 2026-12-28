@@ -1,10 +1,22 @@
 import type { ReviewStatus } from '@/types/dossier';
 import type { DossierVersion } from './dossier-api';
+import { currentVersionFromConflict, isStatusUnchanged } from './dossier-errors';
 import type { DossierAccess } from './use-dossier-access';
 
 export type ReviewAction = 'submit' | 'withdraw' | 'approve' | 'sendBack';
 
-/** The status each action moves the version to. */
+export function opensDialog(action: ReviewAction): action is 'approve' | 'sendBack' {
+  return action === 'approve' || action === 'sendBack';
+}
+
+export type ReviewFailure = 'refresh' | 'dialog' | 'notice';
+
+export function reviewFailure(action: ReviewAction, error: unknown): ReviewFailure {
+  if (isStatusUnchanged(error)) return 'refresh';
+  if (opensDialog(action) && currentVersionFromConflict(error) === null) return 'dialog';
+  return 'notice';
+}
+
 export const REVIEW_ACTION_TARGETS: Record<ReviewAction, ReviewStatus> = {
   submit: 'in_review',
   withdraw: 'draft',
@@ -26,8 +38,6 @@ export const REVIEW_ACTION_DONE: Record<ReviewAction, string> = {
   sendBack: 'Sent back to draft',
 };
 
-/** Which review actions to offer on the current version. Mirrors the rules in the API's council/review.py,
- * which stays the authority: this only hides what would be refused. */
 export function reviewActionsFor(
   version: Pick<DossierVersion, 'status' | 'submittedBy'>,
   access: Pick<DossierAccess, 'canEdit' | 'canApprove'>,
@@ -52,9 +62,6 @@ export function reviewActionsFor(
   }
 }
 
-/** Why the user who submitted an in-review version can't withdraw it, or null when that doesn't apply. The
- * API only lets the submitter withdraw while they can still edit dossiers (council/review.py); this rule is
- * kept, and explained, for a submitter whose edit grant was removed while the version was in review. */
 export function withdrawBlockedReason(
   version: Pick<DossierVersion, 'status' | 'submittedBy'>,
   access: Pick<DossierAccess, 'canEdit' | 'canApprove'>,

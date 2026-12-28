@@ -1,12 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
-import { CONTROL_CLASS, Field } from '@/components/ui/Field';
+import { CONTROL_CLASS, ErrorMessage, Field } from '@/components/ui/Field';
 import { CloseIcon } from '@/components/ui/icons';
 import { Modal, MODAL_CLOSE_BUTTON_CLASS } from '@/components/ui/Modal';
-import { describeDossierError } from '@/features/dossiers/dossier-errors';
+import { Select } from '@/components/ui/Select';
 import { describedBy } from '@/lib/aria';
 import {
   formatTerm,
@@ -15,18 +15,13 @@ import {
   overlappingTerm,
   type OfficerTerm,
 } from './council-leadership';
+import { describeOfficerError } from './officer-errors';
 
 export interface MemberOption {
   id: string;
   name: string;
   district: string;
 }
-
-const DEFAULT_TITLES: Record<OfficerTerm['office'], string> = {
-  chair: 'Chair',
-  viceChair: 'Vice Chair',
-  chairEmeritus: 'Chair Emeritus',
-};
 
 const formSchema = z
   .object({
@@ -45,7 +40,7 @@ const formSchema = z
       .trim()
       .refine(
         (v) => v === '' || /^https?:\/\/\S+$/i.test(v),
-        'Enter a full link starting with https://.',
+        'Enter a full link starting with http:// or https://.',
       ),
   })
   .refine((v) => v.start !== '', { path: ['start'], message: 'Enter when the term starts.' })
@@ -56,7 +51,7 @@ const formSchema = z
 
 type FormValues = z.infer<typeof formSchema>;
 
-const SELECT_CLASS = `${CONTROL_CLASS} cursor-pointer`;
+const OFFICE_OPTIONS = OFFICES.map((office) => ({ value: office, label: OFFICE_LABELS[office] }));
 
 interface OfficerTermDialogProps {
   term: OfficerTerm | null;
@@ -76,6 +71,7 @@ export function OfficerTermDialog({
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
+    control,
     handleSubmit,
     setValue,
     getValues,
@@ -85,7 +81,7 @@ export function OfficerTermDialog({
     defaultValues: {
       office: term?.office ?? 'chair',
       memberId: term?.memberId ?? '',
-      title: term?.title ?? DEFAULT_TITLES.chair,
+      title: term?.title ?? OFFICE_LABELS.chair,
       start: term?.start ?? '',
       end: term?.end ?? '',
       sourceLabel: term?.sourceLabel ?? '',
@@ -117,7 +113,7 @@ export function OfficerTermDialog({
     try {
       await onSave(next);
     } catch (error) {
-      setFormError(describeDossierError(error));
+      setFormError(describeOfficerError(error));
     }
   };
 
@@ -131,7 +127,13 @@ export function OfficerTermDialog({
     ),
   });
 
-  const officeField = register('office');
+  const memberOptions = [
+    { value: '', label: 'Choose a member…' },
+    ...members.map((m) => ({
+      value: m.id,
+      label: m.district ? `${m.name} · ${m.district}` : m.name,
+    })),
+  ];
 
   return (
     <Modal labelledBy="officer-dialog-title" onClose={onClose}>
@@ -161,43 +163,45 @@ export function OfficerTermDialog({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="officer-office" label="Office">
-            <select
-              id="officer-office"
-              className={SELECT_CLASS}
-              data-autofocus
-              {...officeField}
-              onChange={(e) => {
-                void officeField.onChange(e);
-                const office = e.target.value as OfficerTerm['office'];
-                const title = getValues('title');
-                // Keep a custom title; swap only the untouched default.
-                if (Object.values(DEFAULT_TITLES).includes(title)) {
-                  setValue('title', DEFAULT_TITLES[office]);
-                }
-              }}
-            >
-              {OFFICES.map((office) => (
-                <option key={office} value={office}>
-                  {OFFICE_LABELS[office]}
-                </option>
-              ))}
-            </select>
+            <Controller
+              control={control}
+              name="office"
+              render={({ field }) => (
+                <Select
+                  id="officer-office"
+                  data-autofocus
+                  options={OFFICE_OPTIONS}
+                  value={field.value}
+                  onChange={(office) => {
+                    field.onChange(office);
+                    const title = getValues('title');
+                    if (Object.values(OFFICE_LABELS).includes(title)) {
+                      setValue('title', OFFICE_LABELS[office]);
+                    }
+                  }}
+                  onBlur={field.onBlur}
+                  buttonRef={field.ref}
+                />
+              )}
+            />
           </Field>
 
           <Field id="officer-memberId" label="Member" error={err('memberId')} required>
-            <select
-              id="officer-memberId"
-              className={SELECT_CLASS}
-              {...aria('memberId')}
-              {...register('memberId')}
-            >
-              <option value="">Choose a member…</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.district ? `${m.name} · ${m.district}` : m.name}
-                </option>
-              ))}
-            </select>
+            <Controller
+              control={control}
+              name="memberId"
+              render={({ field }) => (
+                <Select
+                  id="officer-memberId"
+                  options={memberOptions}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  buttonRef={field.ref}
+                  {...aria('memberId')}
+                />
+              )}
+            />
           </Field>
         </div>
 
@@ -269,11 +273,7 @@ export function OfficerTermDialog({
           </Field>
         </div>
 
-        {formError && (
-          <p role="alert" className="text-xs font-semibold text-brick">
-            {formError}
-          </p>
-        )}
+        <ErrorMessage message={formError} />
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onClose}>

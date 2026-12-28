@@ -10,7 +10,6 @@ import {
   View,
 } from '@react-pdf/renderer';
 import type { ReactNode } from 'react';
-import { formatDateTime } from '@/features/dossiers/dossier-format';
 import {
   Bullets,
   Callout,
@@ -26,6 +25,7 @@ import { abstainNote } from '@/features/prep/prep-brief';
 import { COLORS, FONT, pdfText, SIZE, styles } from '@/features/session/report/pdf-theme';
 import { citationSourceName } from '@/features/simulation/simulation-citations';
 import { NOT_A_QUOTE } from '@/features/simulation/simulation-text';
+import { formatDateTime } from '@/lib/date-format';
 import { initials } from '@/lib/members';
 import type { StanceLabel } from '@/types/simulation';
 import type { PrepReport } from './prep-report';
