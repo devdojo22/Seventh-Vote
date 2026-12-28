@@ -1,2 +1,6 @@
+# Frontend text files are stored with LF line endings, whatever line endings a checkout uses.
+frontend/** text=auto
 # Shell scripts keep LF line endings, even on Windows, so bash can run them.
 *.sh text eol=lf
+# SQL scripts run with psql: LF, so its backslash commands (\if, \gset) read cleanly.
+scripts/*.sql text eol=lf
