@@ -1,29 +1,12 @@
-/**
- * Permanent workspace deletion against a real PostgreSQL database with both schemas migrated:
- * `auth` (Prisma) and `app` (Django). Skipped unless TEST_DATABASE_URL is set.
- *
- * TEST_DATABASE_URL must point at a disposable database whose name contains "test", with `?schema=auth`,
- * e.g. postgresql://user:pass@localhost:5433/seventh_vote_test?schema=auth. Prepare it with
- * `npx prisma migrate deploy` (this service) and `python manage.py migrate` (services/api), the `app` schema
- * created first as db/init/01-schemas.sql does. The tests add rows under fresh ids and never delete anything
- * they did not create.
- */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { PrismaClient, Role } from '@prisma/client';
+import { assertDisposableDatabase } from '../../testing/test-database.js';
 import { PrismaWorkspaceRepository } from './workspace.repository.js';
 
 const DATABASE_URL = process.env['TEST_DATABASE_URL'];
 
-function assertDisposableDatabase(url: string): void {
-  const name = decodeURIComponent(new URL(url).pathname.replace(/^\//, ''));
-  if (!name.toLowerCase().includes('test')) {
-    throw new Error(`TEST_DATABASE_URL must name a disposable test database (name containing "test"), got "${name}"`);
-  }
-}
-
-/** Every table of the Django `app` schema that holds workspace data, directly or through a parent row. */
 const APP_TABLES = [
   'members',
   'dossiers',
@@ -38,7 +21,6 @@ const APP_TABLES = [
 ] as const;
 type AppTable = (typeof APP_TABLES)[number];
 
-/** Rows of one workspace in each app table, following the parent rows for tables without workspace_id. */
 const FOOTPRINT_SQL: Record<AppTable, string> = {
   members: 'SELECT count(*)::int AS n FROM app.members WHERE workspace_id = $1::uuid',
   dossiers: 'SELECT count(*)::int AS n FROM app.dossiers WHERE workspace_id = $1::uuid',
@@ -94,7 +76,6 @@ void describe('permanent workspace deletion (database)', { skip: DATABASE_URL ==
     superAdminId = (await prisma.user.create({
       data: { email: `admin-${randomUUID()}@test.invalid`, passwordHash: 'x', isSuperAdmin: true },
     })).id;
-    // One person who is Principal of every test workspace: their account must survive each deletion.
     principalId = (await prisma.user.create({
       data: { email: `principal-${randomUUID()}@test.invalid`, passwordHash: 'x' },
     })).id;
@@ -104,7 +85,6 @@ void describe('permanent workspace deletion (database)', { skip: DATABASE_URL ==
     await prisma.$disconnect();
   });
 
-  /** NOT NULL columns without a default, with their SQL type, read from the live schema. */
   async function columnsOf(table: string): Promise<Column[]> {
     const cached = requiredColumns.get(table);
     if (cached) return cached;
@@ -127,14 +107,11 @@ void describe('permanent workspace deletion (database)', { skip: DATABASE_URL ==
     if (type.startsWith('timestamp')) return new Date().toISOString();
     if (type === 'date') return '2026-01-01';
     if (type === 'jsonb' || type === 'json') return '{}';
-    // pgvector's type sits outside the test connection's search_path, so it is schema-qualified: `public`
-    // (db/init/01-schemas.sql) or `app` (installed by the ai app's first migration).
     const vector = /^(?:\w+\.)?vector\((\d+)\)$/.exec(type);
     if (vector?.[1]) return `[${new Array<number>(Number(vector[1])).fill(0).join(',')}]`;
     return 'test';
   }
 
-  /** Inserts one row, filling every required column the test does not care about with a valid placeholder. */
   async function insertRow(table: AppTable, values: Record<string, unknown>): Promise<string> {
     const id = randomUUID();
     const row: Record<string, unknown> = { id, ...values };
@@ -152,7 +129,6 @@ void describe('permanent workspace deletion (database)', { skip: DATABASE_URL ==
     return id;
   }
 
-  /** An archived workspace with auth rows (Principal, session, invitation, audit) and a full dossier. */
   async function seedWorkspace(options: SeedOptions = {}): Promise<SeededWorkspace> {
     const slug = `deletion-test-${randomUUID()}`;
     const workspace = await prisma.workspace.create({ data: { name: slug, slug, archivedAt: new Date() } });
@@ -211,7 +187,6 @@ void describe('permanent workspace deletion (database)', { skip: DATABASE_URL ==
     assert.equal(await prisma.workspace.count({ where: { id: workspace.id } }), 0, 'workspace row');
     assert.equal(await prisma.membership.count({ where: { workspaceId: workspace.id } }), 0, 'memberships');
     assert.equal(await prisma.invitation.count({ where: { workspaceId: workspace.id } }), 0, 'invitations');
-    // The audit trail is kept, still under the deleted workspace's id: its history, then the deletion itself.
     const trail = await prisma.auditLog.findMany({ where: { workspaceId: workspace.id }, orderBy: { createdAt: 'asc' } });
     assert.deepEqual(
       trail.map((entry) => entry.action),
@@ -229,13 +204,29 @@ void describe('permanent workspace deletion (database)', { skip: DATABASE_URL ==
   }
 
   void test('the app schema has no workspace table this suite (and deleteAppData) does not know about', async () => {
-    const tables = await prisma.$queryRaw<{ table_name: string }[]>`
-      SELECT table_name FROM information_schema.tables
-       WHERE table_schema = 'app' AND table_type = 'BASE TABLE'
-         AND table_name NOT LIKE 'auth\_%' AND table_name NOT LIKE 'django\_%'`;
+    const rows = await prisma.$queryRaw<{ table_name: string }[]>`
+      WITH RECURSIVE app_tables AS (
+        SELECT c.oid, c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = 'app' AND c.relkind IN ('r', 'p')
+      ), workspace_tables(oid) AS (
+        SELECT t.oid FROM app_tables t
+         WHERE EXISTS (SELECT 1 FROM pg_attribute a
+                        WHERE a.attrelid = t.oid AND a.attname = 'workspace_id' AND a.attnum > 0 AND NOT a.attisdropped)
+            OR EXISTS (SELECT 1 FROM pg_constraint f
+                        WHERE f.conrelid = t.oid AND f.contype = 'f' AND f.confrelid = 'auth.workspaces'::regclass)
+        UNION
+        SELECT f.conrelid FROM pg_constraint f
+          JOIN workspace_tables w ON f.confrelid = w.oid
+          JOIN app_tables t ON t.oid = f.conrelid
+         WHERE f.contype = 'f'
+      )
+      SELECT t.relname::text AS table_name FROM workspace_tables w JOIN app_tables t ON t.oid = w.oid`;
+    const found = rows.map((row) => row.table_name);
     const known: readonly string[] = APP_TABLES;
-    const unknown = tables.map((t) => t.table_name).filter((name) => !known.includes(name));
+    const unknown = found.filter((name) => !known.includes(name)).sort();
     assert.deepEqual(unknown, [], 'new app table(s): add them to deleteAppData (workspace.repository.ts) and APP_TABLES');
+    const unlinked = known.filter((name) => !found.includes(name));
+    assert.deepEqual(unlinked, [], 'APP_TABLES lists table(s) with no link to a workspace: check the rule above');
   });
 
   void test('deletes a workspace that has council officers', async () => {
@@ -299,8 +290,6 @@ void describe('permanent workspace deletion (database)', { skip: DATABASE_URL ==
   void test('a deletion that fails part-way rolls back completely', async () => {
     const workspace = await seedWorkspace({ officers: true, embeddings: true, simulationRuns: true });
     const before = await footprint(workspace.id);
-    // A table deleteAppData does not know about, referencing the workspace's member like the app's own
-    // (deferred) foreign keys: the deletion can only fail at COMMIT, after every DELETE has run.
     const blocker = `deletion_test_blocker_${randomUUID().replaceAll('-', '')}`;
     await prisma.$executeRawUnsafe(
       `CREATE TABLE app."${blocker}" (id uuid PRIMARY KEY,

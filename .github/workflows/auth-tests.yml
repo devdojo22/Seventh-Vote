@@ -1,0 +1,115 @@
+# Auth service checks: typecheck, lint, and every test, including the database-backed integration suites.
+# They run against a throwaway PostgreSQL started for this job only (seventh_vote_test), migrated the way the
+# real database is: db/init/01-schemas.sql, then the auth service's Prisma migrations, then the API's Django
+# migrations (the workspace deletion suite needs Django's `app` tables). No real database is ever reached, and
+# the credentials below exist only inside this job.
+name: Auth service tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - services/auth/**
+      # Django's schema is part of what the auth tests check (permanent workspace deletion).
+      - services/api/requirements.txt
+      - services/api/core/settings.py
+      - services/api/*/apps.py
+      - services/api/*/migrations/**
+      - db/init/**
+      - .github/workflows/auth-tests.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auth-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16  # the image docker-compose.yml runs
+        env:
+          POSTGRES_USER: seventh
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: seventh_vote_test  # the test suites refuse a database whose name lacks "test"
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U seventh -d seventh_vote_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # psql (preinstalled on the runner) reads these.
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: seventh
+      PGPASSWORD: ci-only-not-a-secret
+      PGDATABASE: seventh_vote_test
+      TEST_DATABASE_URL: postgresql://seventh:ci-only-not-a-secret@localhost:5432/seventh_vote_test?schema=auth
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Create the schemas and extensions (db/init, as the db container does on first start)
+        run: psql -v ON_ERROR_STOP=1 -f db/init/01-schemas.sql
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: services/auth/package-lock.json
+
+      - name: Install auth service dependencies
+        working-directory: services/auth
+        run: |
+          npm ci
+          npx prisma generate
+
+      - name: Apply the auth service's migrations (auth schema)
+        working-directory: services/auth
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+        run: npx prisma migrate deploy
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"  # services/api/Dockerfile
+          cache: pip
+          cache-dependency-path: services/api/requirements.txt
+
+      - name: Install API dependencies
+        working-directory: services/api
+        run: pip install -r requirements.txt
+
+      - name: Apply the API's migrations (app schema)
+        working-directory: services/api
+        env:
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: "5432"
+          POSTGRES_USER: seventh
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: seventh_vote_test
+          DJANGO_SECRET_KEY: ci-only-django-secret-key-not-for-real-use
+          JWT_SECRET: ci-only-jwt-secret-not-for-real-use
+        run: python manage.py migrate --noinput
+
+      - name: Typecheck
+        working-directory: services/auth
+        run: npm run typecheck
+
+      - name: Lint
+        working-directory: services/auth
+        run: npm run lint
+
+      - name: Tests (unit and database integration)
+        working-directory: services/auth
+        run: npm test
