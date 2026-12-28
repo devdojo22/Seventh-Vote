@@ -1,5 +1,3 @@
-// M5/05: the comparison panel's vote entry, member resolution and words. The comparison itself is counted
-// on the server (services/api/simulation/tests/test_voting.py CompareVotesTests).
 import { describe, expect, it } from 'vitest';
 import type { ServerComparison } from '@/features/simulation/simulation-api';
 import { ResponseContractError } from '@/lib/api/http';

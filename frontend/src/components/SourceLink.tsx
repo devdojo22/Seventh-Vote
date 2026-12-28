@@ -6,7 +6,6 @@ interface SourceLinkProps {
   label?: string;
 }
 
-/** Citation link. Only absolute http(s) URLs become anchors; anything else is plain text. */
 export function SourceLink({ name, url, label }: SourceLinkProps) {
   const text = label || name;
   if (isHttpUrl(url)) {

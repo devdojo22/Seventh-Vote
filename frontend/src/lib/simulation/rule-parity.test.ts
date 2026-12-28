@@ -4,9 +4,6 @@ import { z } from 'zod';
 import { FRACTION_BASES, RECUSAL_MODES, TIE_BREAKS } from '@/features/access/access-api';
 import { actionRulesFor } from '@/lib/council-profile';
 
-// The same hand-worked cases the server's vote math is tested against (simulation/tests/test_rule_parity.py).
-// The Session form builds its action types here, in the browser, so they must match the server's. (Its threshold
-// preview comes from the server since M6; the file's thresholdCases are checked by the server only.)
 const CASES_FILE = new URL(
   '../../../../services/api/simulation/tests/rule_parity.json',
   import.meta.url,
@@ -64,7 +61,6 @@ const casesSchema = z.object({
   ),
 });
 
-// Fails, rather than skips, when the file can't be read: a skipped parity test would hide the drift it guards.
 const cases = casesSchema.parse(JSON.parse(readFileSync(CASES_FILE, 'utf8')));
 
 describe('vote rule parity with the server', () => {

@@ -16,7 +16,6 @@ export function PartialSession({ pending, onRetry }: PartialSessionProps) {
   const creditsOut = pending.failures.some((f) => f.code === 'ai_credits_exhausted');
   const retryable = retryableFailures(pending.failures).length;
 
-  // Every member answered, but the vote couldn't be counted: a retry counts it, asking nobody again.
   if (pending.failures.length === 0) {
     return (
       <Callout title="The vote couldn’t be counted">

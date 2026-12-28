@@ -12,11 +12,6 @@ import {
   type TestHarness,
 } from '../../testing/integration.js';
 
-/**
- * M2 P2/P3: GET /auth/me/access is what Django asks on every request. Once a workspace is archived, or a member
- * is removed, the very next call must give that token no workspace and no permissions (or refuse it outright),
- * so Django blocks the next request with no wait for the token to expire.
- */
 void describe('GET /auth/me/access after archive or removal', { skip: skipWithoutDatabase }, () => {
   let harness: TestHarness;
   let superAdmin: User;
@@ -53,7 +48,6 @@ void describe('GET /auth/me/access after archive or removal', { skip: skipWithou
     return callApi(harness, 'GET', '/auth/me/access', token);
   }
 
-  /** The response's JSON object, by field name. */
   async function bodyOf(response: Response): Promise<Map<string, unknown>> {
     const body: unknown = await response.json();
     assert.ok(typeof body === 'object' && body !== null && !Array.isArray(body), 'expected a JSON object');
@@ -61,7 +55,6 @@ void describe('GET /auth/me/access after archive or removal', { skip: skipWithou
     return new Map(fields);
   }
 
-  /** Has the workspace and its permissions now. */
   async function assertInWorkspace(token: string, workspaceId: string): Promise<void> {
     const response = await access(token);
     assert.equal(response.status, 200);
@@ -70,7 +63,6 @@ void describe('GET /auth/me/access after archive or removal', { skip: skipWithou
     assert.notEqual(body.get('permissions') ?? null, null);
   }
 
-  /** Lost the workspace: refused (401), or answered with no workspace, role, permissions or vote rules. */
   async function assertNoWorkspace(token: string): Promise<void> {
     const response = await access(token);
     if (response.status === 401) return;

@@ -10,4 +10,3 @@ export const CATEGORY_LABELS: Record<CategoryId, string> = {
   neighborhoods_services: 'Neighborhood Services',
   education_youth: 'Youth & Education',
 };
-

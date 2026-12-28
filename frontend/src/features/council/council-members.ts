@@ -9,7 +9,6 @@ import { RECORD_OUTCOME_LABELS } from '@/data/dossier-options';
 import { councilProfile, type CouncilProfile, type WorkspaceInfo } from '@/lib/council-profile';
 import type { Member } from '@/types/member';
 
-
 function recordDateText(record: KeyRecord): string {
   if (record.dateText) return record.dateText;
   if (!record.date) return '';
@@ -17,7 +16,6 @@ function recordDateText(record: KeyRecord): string {
   if (record.datePrecision === 'month') return record.date.slice(0, 7);
   return record.date;
 }
-
 
 export function dossierToMember({
   member,
@@ -111,7 +109,6 @@ function byDistrict(a: Member, b: Member): number {
     a.district.localeCompare(b.district, 'en', { numeric: true }) || a.name.localeCompare(b.name)
   );
 }
-
 
 async function workspaceInfo(workspaceId: string): Promise<WorkspaceInfo> {
   const settings = await getWorkspaceSettings(workspaceId);

@@ -53,7 +53,6 @@ export const VOTE_OPTIONS: readonly { value: VoteChoice; label: string }[] = [
   })),
 ];
 
-/** Badge colors per result: green for a match, red for a miss, neutral otherwise. */
 export const RESULT_BADGE_CLASSES: Record<ComparisonResult, string> = {
   match: 'bg-pine-bg text-pine',
   miss: 'bg-brick-bg text-brick',

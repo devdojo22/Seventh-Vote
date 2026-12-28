@@ -27,8 +27,6 @@ function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** A source citation. `label` ("Source", "View source") is link text, so it is used only when there is a
- * usable link; otherwise the source's own name is shown. */
 function Source({ name, url, label }: { name: string; url: string; label?: string }) {
   if (!name && !url) return null;
   return (
@@ -57,7 +55,6 @@ function Bullets({ items }: { items: { text: string; inferred: boolean }[] }) {
   );
 }
 
-/** Read-only view of one dossier version: the shared, public-record profile. */
 export function DossierContentView({ content }: { content: DossierContent }) {
   const { voiceEvidence: voice, decisionPattern: pattern, mayorAlignment: mayor } = content;
 

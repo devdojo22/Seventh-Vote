@@ -20,21 +20,14 @@ import {
 } from '../../testing/integration.js';
 
 const PASSWORD = 'Original-password-1!';
-/** express.json's limit in app.ts. */
 const BODY_LIMIT_BYTES = 100 * 1024;
 
-/** What one request sent back: status, the raw text and the parsed JSON body (if it was JSON). */
 interface Reply {
   status: number;
   raw: string;
   body: unknown;
 }
 
-/**
- * Requests the API must refuse before any work is done: bodies that are too large, not JSON or not the right shape.
- * Every refusal is a JSON error with the right status (never a 500 or an HTML page), carries no internals, and
- * leaves the database as it was.
- */
 void describe('request validation over HTTP', { skip: skipWithoutDatabase }, () => {
   let harness: TestHarness;
   let passwordHash: string;
@@ -79,20 +72,17 @@ void describe('request validation over HTTP', { skip: skipWithoutDatabase }, () 
     return found;
   }
 
-  /** The fields zod named in a `validation_failed` reply. */
   function fieldsWithErrors(reply: Reply): string[] {
     const fieldErrors = field(field(reply.body, 'details'), 'fieldErrors');
     return typeof fieldErrors === 'object' && fieldErrors !== null ? Object.keys(fieldErrors) : [];
   }
 
-  /** A clean JSON refusal: the status, the error text, and nothing from inside the server. */
   function assertRefused(reply: Reply, status: number, error: string): void {
     assert.equal(reply.status, status, `expected ${String(status)}, got ${String(reply.status)}: ${reply.raw}`);
     assert.equal(field(reply.body, 'error'), error, `not a JSON error: ${reply.raw}`);
     assert.doesNotMatch(reply.raw, /stack|node_modules|\bat [\w.<>]+ \(|prisma/i, 'no internals in the reply');
   }
 
-  /** A `validation_failed` refusal that names exactly these fields. */
   function assertInvalid(reply: Reply, fields: readonly string[]): void {
     assertRefused(reply, 400, 'Validation failed');
     assert.equal(field(reply.body, 'code'), 'validation_failed');
@@ -129,7 +119,6 @@ void describe('request validation over HTTP', { skip: skipWithoutDatabase }, () 
         padding: 'x'.repeat(BODY_LIMIT_BYTES + 1024),
       };
       assertRefused(await send('POST', '/auth/login', { json: huge }), 413, 'Request body too large');
-      // Same on a route behind sign-in: the size is checked before the token is.
       assertRefused(await send('POST', '/auth/password/change', { json: huge }), 413, 'Request body too large');
       assert.equal(await auditCount(user.id), before);
       assert.equal(harness.sentEmails.filter((sent) => sent.to === user.email).length, 0, 'no sign-in code sent');
@@ -151,7 +140,6 @@ void describe('request validation over HTTP', { skip: skipWithoutDatabase }, () 
     });
 
     void test('a JSON array, or a body that is not JSON, fails validation', async () => {
-      // An array is not an object at all: zod reports that for the whole body, not per field.
       const array = await send('POST', '/auth/login', { json: [] });
       assertInvalid(array, []);
       const formErrors = field(field(array.body, 'details'), 'formErrors');
@@ -324,7 +312,6 @@ void describe('request validation over HTTP', { skip: skipWithoutDatabase }, () 
         }),
         ['newPassword'],
       );
-      // Short enough in characters but over bcrypt's 72 bytes, which bcrypt would silently cut off.
       const multibyte = 'é'.repeat(BCRYPT_MAX_PASSWORD_BYTES / 2 + 1);
       assert.ok(Buffer.byteLength(multibyte, 'utf8') > BCRYPT_MAX_PASSWORD_BYTES);
       assertInvalid(

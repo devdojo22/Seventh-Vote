@@ -152,7 +152,6 @@ const METHOD_NOTE =
   'Secured counts firm votes only; likely adds leaning members. The flip path takes undecided members first, then those leaning against, most movable first.';
 const MOVABILITY_NOTE = 'Movability is a prioritization aid, not a probability.';
 
-/** How abstaining members were counted, when there are any. */
 function abstainingNote(analysis: SessionAnalysis): string | null {
   if (analysis.whip.groups.abstaining.length === 0) return null;
   if (abstentionsCountTowardBlock(analysis)) {

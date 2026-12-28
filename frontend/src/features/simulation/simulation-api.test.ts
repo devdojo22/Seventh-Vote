@@ -10,7 +10,6 @@ import {
   runSimulation,
 } from './simulation-api';
 
-// The real schemas and apiRequest run; only the sign-in and the network are replaced.
 vi.mock('@/features/auth/auth-session', () => ({
   withAccessToken: <T>(request: (accessToken: string) => Promise<T>): Promise<T> =>
     request('test-token'),

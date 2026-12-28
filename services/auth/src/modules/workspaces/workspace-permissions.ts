@@ -1,7 +1,6 @@
 import { Role } from '@prisma/client';
 import type { WorkspacePermissions } from '../../shared/types/api.types.js';
 
-
 export type WorkspaceGrant =
   | { kind: 'member'; role: Role; canEditDossiers: boolean; canApproveDossiers: boolean }
   | { kind: 'platform-operator' };
@@ -16,11 +15,9 @@ const ALL: WorkspacePermissions = {
   viewResults: true,
 };
 
-
 export function manageableInvitationRoles(grant: WorkspaceGrant): readonly Role[] {
   return grant.kind === 'platform-operator' ? [Role.PRINCIPAL, Role.AFFILIATE] : [Role.AFFILIATE];
 }
-
 
 export function permissionsFor(grant: WorkspaceGrant): WorkspacePermissions {
   if (grant.kind === 'platform-operator' || grant.role === Role.PRINCIPAL) return ALL;

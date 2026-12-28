@@ -1,4 +1,3 @@
-
 function documentUrl(name: string, value: string | undefined): string | null {
   if (!value) return null;
   try {

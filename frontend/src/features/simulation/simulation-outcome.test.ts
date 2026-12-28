@@ -1,4 +1,3 @@
-// M4: a session run where some members have no answer, and the errors of a retry.
 import { describe, expect, it } from 'vitest';
 import { ApiError, ResponseContractError } from '@/lib/api/http';
 import { sessionRun } from '@/test/session-fixtures';

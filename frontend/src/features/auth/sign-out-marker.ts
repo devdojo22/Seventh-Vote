@@ -1,9 +1,3 @@
-/**
- * Remembers, across tabs and visits, that the user signed out but the server may not have ended the session yet
- * (the logout request failed or never finished). While it is set, no tab may quietly sign back in with the refresh
- * cookie: on a shared computer the next person would otherwise land in the previous user's account. It holds no
- * data, only the fact; a new sign-in clears it.
- */
 const KEY = 'seventh-vote:sign-out-pending';
 
 function storage(): Storage | null {

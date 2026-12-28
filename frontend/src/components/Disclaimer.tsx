@@ -3,7 +3,6 @@ import { ShieldIcon } from './ui/icons';
 const TEXT =
   'Digital-twin outputs are public-record hypotheses for preparation. Verify citations, account for missing context, and speak with council members directly before making decisions.';
 
-/** `card`: the navy panel the dossier list uses; `line` (default): the plain footer every other page uses. */
 export function Disclaimer({ variant = 'line' }: { variant?: 'line' | 'card' }) {
   if (variant === 'card') {
     return (

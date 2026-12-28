@@ -99,7 +99,7 @@ describe('vote rules form', () => {
 
   it('checks only the fields the chosen rule type uses', () => {
     const values = toFormValues(MEMPHIS);
-    values.actions.push({ ...newActionRow(), label: 'Appeal', type: 'present_majority' }); // needed is NaN
+    values.actions.push({ ...newActionRow(), label: 'Appeal', type: 'present_majority' });
     expect(valid(values)).toBe(true);
   });
 

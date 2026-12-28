@@ -1,4 +1,3 @@
-// M5/03: the whip panel's words and groups, from a resolved server analysis.
 import { describe, expect, it } from 'vitest';
 import type { ServerSessionAnalysis } from '@/features/simulation/simulation-api';
 import { ORDINARY, members, serverAnalysis, sessionRun } from '@/test/session-fixtures';

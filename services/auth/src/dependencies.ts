@@ -62,7 +62,6 @@ export interface Services {
   invitations: InvitationService;
 }
 
-/** Builds every service from a set of repositories. */
 export function createServices(config: AppConfig, repositories: Repositories, emailSender: EmailSender): Services {
   const now = () => new Date();
   const tokens = new TokenService(config.jwt);

@@ -1,6 +1,3 @@
-/** Value sets of the dossier API (services/api/council). Labels live in `@/data/dossier-options`. */
-
-/** Review status of one dossier version. */
 export const REVIEW_STATUSES = ['draft', 'in_review', 'approved'] as const;
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
@@ -36,26 +33,25 @@ export type RecordOutcome = (typeof RECORD_OUTCOMES)[number];
 export const DATE_PRECISIONS = ['day', 'month', 'year', 'unknown'] as const;
 export type DatePrecision = (typeof DATE_PRECISIONS)[number];
 
-
 export const DOSSIER_LIMITS = {
   name: 200,
   initials: 10,
   district: 100,
   tookOffice: 200,
-  shortLabel: 200, // political archetype, committee, role, issue topic, mayor relationship
+  shortLabel: 200,
   year: 50,
   sourceName: 300,
   sourceUrl: 2000,
   recordTitle: 1000,
   context: 1000,
   dateText: 100,
-  longText: 10_000, // biography, political style, voice description, voting bloc, mayor example
-  paragraph: 5_000, // leadership role, stance, evidence, key-record description, quotes
-  itemText: 2_000, // one opposition trigger, persuasion lever or data gap
+  longText: 10_000,
+  paragraph: 5_000,
+  itemText: 2_000,
   changeNote: 500,
   keyRecords: 100,
   quotes: 50,
-  list: 30, // committees, issue positions, triggers, levers, data gaps
+  list: 30,
 } as const;
 
 export const EVIDENCE_KINDS = [

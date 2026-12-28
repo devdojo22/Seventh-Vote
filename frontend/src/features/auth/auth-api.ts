@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { apiRequest } from '@/lib/api/http';
 import { ROLES, type Role, type WorkspacePermissions } from '@/types/access';
 
-
 export interface CodeChallengeResponse {
   mfaRequired: true;
   mfaToken: string;
@@ -103,7 +102,6 @@ export interface ChangePasswordRequest {
   newPassword: string;
   confirmPassword: string;
 }
-
 
 export function changePassword(
   accessToken: string,

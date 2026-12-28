@@ -1,4 +1,3 @@
-// M5 D3: the note on the "First three conversations" list says why it is empty when the item can't be met.
 import { describe, expect, it } from 'vitest';
 import { toSessionAnalysis } from '@/features/session/session-analysis';
 import type { ServerSessionAnalysis } from '@/features/simulation/simulation-api';

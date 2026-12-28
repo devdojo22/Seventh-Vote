@@ -18,11 +18,6 @@ import { WORKSPACE_ARCHIVED } from '../workspaces/workspace-access.service.js';
 const context = { ip: '203.0.113.9', log: pino({ level: 'silent' }) };
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Invitations follow the membership they were written for: once someone joins, is promoted or is removed, their
- * other pending invitations to that workspace are withdrawn, and an invitation never changes an existing member's
- * rights. Writes also re-check, inside their transaction, that the workspace was not archived meanwhile.
- */
 void describe('invitation lifecycle and archived workspaces', { skip: skipWithoutDatabase }, () => {
   let harness: TestHarness;
 
@@ -41,10 +36,6 @@ void describe('invitation lifecycle and archived workspaces', { skip: skipWithou
     return { workspace, principal };
   }
 
-  /**
-   * A pending, sent affiliate invitation written straight to the database: the leftover link of a race (sent while
-   * an earlier one was being accepted) that the normal invite path can't produce. Returns its token.
-   */
   async function leftoverInvitation(workspace: Workspace, email: string, invitedBy: User): Promise<string> {
     const token = randomToken();
     const now = new Date();
@@ -88,7 +79,6 @@ void describe('invitation lifecycle and archived workspaces', { skip: skipWithou
     });
   }
 
-  /** An affiliate who joined through a real invitation that granted both dossier rights. */
   async function invitedAffiliate(workspace: Workspace, principal: User): Promise<User> {
     const affiliate = await createTestUser(harness.prisma);
     await harness.services.workspaces.inviteAffiliate(
@@ -137,7 +127,6 @@ void describe('invitation lifecycle and archived workspaces', { skip: skipWithou
       { canEditDossiers: false, canApproveDossiers: false },
       context,
     );
-    // A link that still slipped through (written after the join) is accepted, but grants nothing.
     const late = await leftoverInvitation(workspace, affiliate.email, principal);
     await joinWith(affiliate, late);
     const after = await membership(affiliate, workspace);
@@ -183,7 +172,6 @@ void describe('invitation lifecycle and archived workspaces', { skip: skipWithou
   void test('writes that start before an archive lands are refused inside their transaction', async () => {
     const { workspace, principal } = await workspaceWithPrincipal();
     const affiliate = await invitedAffiliate(workspace, principal);
-    // Archived after the access check would have passed: the services are called directly, as the routes would.
     await harness.prisma.workspace.update({ where: { id: workspace.id }, data: { archivedAt: new Date() } });
     const before = await harness.prisma.auditLog.count({ where: { workspaceId: workspace.id } });
 

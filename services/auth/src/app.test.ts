@@ -7,7 +7,6 @@ import { loadConfig } from './config/environment.js';
 import { createPrismaRepositories, createServices } from './dependencies.js';
 import { createPrismaClient } from './infrastructure/database/prisma.client.js';
 
-/** The health endpoint and its logging, with the database check stubbed: no database is needed. */
 void describe('health endpoint', () => {
   const lines: string[] = [];
   let databaseUp = true;
@@ -61,7 +60,6 @@ void describe('health endpoint', () => {
     return { status: response.status, body: await response.json() };
   }
 
-  /** Waits until a log line mentions `text`, so the lines before it are all written. */
   async function logged(text: string): Promise<void> {
     for (let attempt = 0; attempt < 100; attempt += 1) {
       if (lines.some((line) => line.includes(text))) return;
@@ -80,7 +78,6 @@ void describe('health endpoint', () => {
       assert.deepEqual(await get(HEALTH_PATH), { status: 200, body: { status: 'ok' } });
     }
     assert.deepEqual(await get(`${HEALTH_PATH}?probe=1`), { status: 200, body: { status: 'ok' } });
-    // Other requests are still logged: once this one is, any health line would have been too.
     assert.equal((await get('/auth/not-a-route')).status, 404);
     await logged('/auth/not-a-route');
     assert.deepEqual(linesFor(HEALTH_PATH), []);

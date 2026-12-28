@@ -13,7 +13,6 @@ interface ChallengeInput {
   resendAfterSeconds: number;
 }
 
-
 interface VerificationChallengeState {
   challenge: VerificationChallenge | null;
   setChallenge: (input: ChallengeInput) => void;

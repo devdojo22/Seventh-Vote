@@ -28,8 +28,6 @@ export function createAuthenticationGuards(
     requireAccess: async (req, _res, next) => {
       const claims = tokens.verifyAccessToken(readBearerToken(req));
       const user = await users.assertTokenCurrent(claims);
-      // Logout, removal from the session's workspace and refresh-token theft end the session; its access
-      // tokens stop working at once instead of at expiry.
       if (!(await sessions.isSessionLive(claims.sid, user.id))) throw new HttpError(401, 'Invalid or expired token');
       req.authUser = user;
       req.auth = claims;

@@ -1,5 +1,3 @@
-// M5/06: the server's session analysis resolved for the UI. The vote math itself is tested on the server
-// (services/api/simulation/tests/test_voting.py); these pin the member resolution and the contract checks.
 import { describe, expect, it } from 'vitest';
 import type { SessionRun } from '@/features/simulation/simulation-api';
 import { ResponseContractError } from '@/lib/api/http';

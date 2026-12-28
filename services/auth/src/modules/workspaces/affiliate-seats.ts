@@ -11,11 +11,9 @@ export interface AffiliateSeatUsage {
   pendingInvitations: number;
 }
 
-/** Thrown inside a transaction so the whole change rolls back; repositories turn it into a result status. */
 export class AffiliateSeatLimitReached extends Error {}
 
 export const AFFILIATE_MEMBERSHIP = { role: Role.AFFILIATE } satisfies Prisma.MembershipWhereInput;
-
 
 export function pendingAffiliateInvitation(now: Date): Prisma.InvitationWhereInput {
   return { role: Role.AFFILIATE, acceptedAt: null, revokedAt: null, expiresAt: { gt: now } };
@@ -32,7 +30,6 @@ export function toAffiliateSeats({ seatLimit, activeAffiliates, pendingInvitatio
     pendingInvitations,
   };
 }
-
 
 export async function readAffiliateSeatUsage(
   client: Client,

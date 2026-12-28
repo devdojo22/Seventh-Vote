@@ -71,19 +71,18 @@ export function pdfText(text: string): string {
 
 export const FONT = FONT_FAMILY;
 
-
 export const SIZE = {
-  eyebrow: 6.5, // text-[11px] uppercase
-  small: 7, // text-xs
-  body: 7.6, // text-[13px]
-  bodyLg: 8.2, // text-sm
-  name: 8.8, // text-[15px] font-bold
-  heading: 10, // text-[17px]
-  title: 11.5, // text-xl
-  titleLg: 12.5, // text-[22px]
-  section: 13, // SectionHeading text-2xl
-  figure: 15, // text-3xl
-  hero: 18, // text-[32px]
+  eyebrow: 6.5,
+  small: 7,
+  body: 7.6,
+  bodyLg: 8.2,
+  name: 8.8,
+  heading: 10,
+  title: 11.5,
+  titleLg: 12.5,
+  section: 13,
+  figure: 15,
+  hero: 18,
 } as const;
 
 const BASE_LINE_HEIGHT = 1.4;

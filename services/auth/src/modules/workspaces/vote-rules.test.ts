@@ -33,8 +33,6 @@ function workspace(overrides: Partial<VoteColumns> = {}): VoteColumns {
 
 const THREE_NUMBERS = { bodySize: 13, majorityThreshold: 7, quorum: 7 };
 
-// ---- reading
-
 void test('voteRulesOf returns the full rules', () => {
   assert.deepEqual(voteRulesOf(workspace()), {
     ...THREE_NUMBERS,
@@ -68,8 +66,6 @@ void test('stored data that bypassed validation is read leniently: bad actions d
   assert.equal(rules.tieBreak, 'fails');
   assert.deepEqual(voteRulesOf(workspace({ voteActions: { not: 'an array' } }))?.actions, []);
 });
-
-// ---- validation
 
 void test('the old three-number body is still accepted', () => {
   assert.equal(voteRulesSchema.safeParse(THREE_NUMBERS).success, true);
@@ -123,8 +119,6 @@ void test('the three-number checks still apply, and unknown fields are rejected'
   assert.equal(voteRulesSchema.safeParse({ ...THREE_NUMBERS, quorum: 14 }).success, false);
   assert.equal(updateSettingsSchema.safeParse({ voteRules: THREE_NUMBERS, other: 1 }).success, false);
 });
-
-// ---- saving
 
 void test('fields left out keep their saved values', () => {
   const merged = mergeVoteRules({ ...THREE_NUMBERS, bodySize: 12 }, workspace());

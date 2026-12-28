@@ -35,7 +35,6 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-
 function mailbox(name: string, email: string): string {
   return `"${name.replace(/["\\]/g, '\\$&')}" <${email}>`;
 }
@@ -82,7 +81,6 @@ function causeCode(error: Error): string | null {
   if (typeof cause !== 'object' || cause === null || !('code' in cause)) return null;
   return typeof cause.code === 'string' ? cause.code : null;
 }
-
 
 export function isDefinitelyUndelivered(error: unknown): boolean {
   if (error instanceof EmailProviderError) {

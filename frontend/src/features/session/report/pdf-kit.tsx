@@ -1,4 +1,3 @@
-// Shared building blocks for the PDF briefs, drawn to match the app's own components (named on each).
 import { Circle, Link, Path, Rect, Svg, Text, View, type TextProps } from '@react-pdf/renderer';
 import type { ReactNode } from 'react';
 import { EVIDENCE_PIECE_KIND_LABELS } from '@/data/evidence-kinds';
@@ -96,7 +95,6 @@ export function Glyph({
     </Svg>
   );
 }
-
 
 export function StancePill({ stance }: { stance: StanceLabel }) {
   const { bg, text, border, dashed } = STANCE_COLORS[stance];

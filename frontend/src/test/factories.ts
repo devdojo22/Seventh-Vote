@@ -1,4 +1,3 @@
-// Test data builders shared by the unit tests (Vitest). Not imported by the app.
 import type { SimulationAnswer } from '@/features/simulation/simulation-api';
 import type { Member } from '@/types/member';
 import type { StanceLabel } from '@/types/simulation';

@@ -3,7 +3,6 @@ import { z } from 'zod';
 
 const securityVersionClaim = z.number().int().nonnegative();
 
-
 export const accessTokenClaimsSchema = z.object({
   typ: z.literal('access'),
   sub: z.string().uuid(),
@@ -11,10 +10,8 @@ export const accessTokenClaimsSchema = z.object({
   wid: z.string().uuid().nullable(),
   role: z.nativeEnum(Role).nullable(),
   sv: securityVersionClaim,
-  /** Sign-in session (refresh_tokens.session_id); the token is rejected once that session has ended. */
   sid: z.string().uuid(),
 });
-
 
 export const mfaTokenClaimsSchema = z.object({
   typ: z.literal('mfa'),

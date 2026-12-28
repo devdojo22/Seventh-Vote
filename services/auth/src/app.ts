@@ -30,7 +30,6 @@ export interface AppDependencies {
   rateLimitCounters: LoginAttemptRepository;
 }
 
-/** Polled by the container healthcheck every few seconds. */
 export const HEALTH_PATH = '/auth/health';
 
 function isHealthCheck(req: { url?: string | undefined }): boolean {
@@ -39,10 +38,8 @@ function isHealthCheck(req: { url?: string | undefined }): boolean {
 
 export function createApp({ config, logger, services, checkDatabase, rateLimitCounters }: AppDependencies): Express {
   const app = express();
-  // req.ip is the client this many proxies back (TRUST_PROXY_HOPS): what the rate limits and audit log key on.
   app.set('trust proxy', config.trustProxyHops);
   app.use(helmet());
-  // Health polls would bury real requests in the log; a failing one still logs its own warning below.
   app.use(pinoHttp({ logger, ...REQUEST_LOG_OPTIONS, autoLogging: { ignore: isHealthCheck } }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());

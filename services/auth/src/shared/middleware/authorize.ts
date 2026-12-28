@@ -15,7 +15,6 @@ export interface AuthorizationGuards {
   requireWorkspacePermission: (permission: keyof WorkspacePermissions) => RequestHandler;
 }
 
-
 export function createAuthorizationGuards(access: WorkspaceAccessService, audit: AuditService): AuthorizationGuards {
   const requireWorkspaceAccess =
     (permission?: keyof WorkspacePermissions): RequestHandler =>

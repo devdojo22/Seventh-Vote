@@ -43,7 +43,6 @@ function idParam(req: Request, name: string): string {
   return parsed.data;
 }
 
-
 export function createWorkspaceController(workspaces: WorkspaceService): WorkspaceController {
   return {
     create: async (req: Request, res: Response) => {

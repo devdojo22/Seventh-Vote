@@ -17,7 +17,6 @@ export function MethodologyPage() {
   const { seatCount, rulesOfProcedure, research } = useCouncilStore((s) => s.config);
 
   const cloud = buildSourceCloud(members, rulesOfProcedure);
-  // The rules come from the workspace's saved vote rules, so describe whichever action types it has.
   const ordinary = findRule(rules, 'ordinary');
   const ordinaryNeeded = ordinary.basis === 'full' ? ordinary.needed : 0;
   const describe = (rule: ActionRule) => {

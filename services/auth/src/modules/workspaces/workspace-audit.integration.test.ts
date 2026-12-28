@@ -52,10 +52,6 @@ void describe('workspace actions and their audit entries', { skip: skipWithoutDa
     return { workspace, principal, principalToken: await signIn(harness.services, principal, membership) };
   }
 
-  /**
-   * Makes every audit insert for this one workspace fail, so its action must roll back with it. Scoped by
-   * workspace id, so tests running at the same time are unaffected; removed in `finally`.
-   */
   async function withFailingAuditFor(workspace: Workspace, run: () => Promise<void>): Promise<void> {
     const suffix = workspace.id.replaceAll('-', '');
     const fn = `auth.test_reject_audit_${suffix}`;

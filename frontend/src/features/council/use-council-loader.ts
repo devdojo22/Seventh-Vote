@@ -8,7 +8,6 @@ import { useSessionStore } from '@/stores/session-store';
 import { loadCouncil } from './council-members';
 
 let latestRequest = 0;
-// The workspace whose members prep was last reset for; null until a load for the current one succeeds.
 let prepFor: string | null = null;
 
 export function useCouncilLoader(): void {

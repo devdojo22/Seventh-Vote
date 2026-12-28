@@ -2,7 +2,6 @@ import type { CouncilProfileSettings } from '@/features/access/access-api';
 import { councilConfigFor } from '@/lib/council-profile';
 import type { CouncilConfig } from '@/types/council';
 
-/** A filled-in council profile, as the auth service returns it (Memphis wording, from migration 0020). */
 export const TEST_COUNCIL_PROFILE: CouncilProfileSettings = {
   termLabel: '2024–27',
   snapshotLabel: 'Research snapshot · Dec 3, 2026',

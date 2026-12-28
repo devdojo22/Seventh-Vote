@@ -2,7 +2,6 @@ import type { Logger } from 'pino';
 import type { CleanupConfig } from '../../config/environment.js';
 import type { CleanupRepository } from './cleanup.repository.js';
 
-/** First run shortly after start-up, so a restart does not postpone cleanup by a whole interval. */
 const FIRST_RUN_DELAY_MS = 60_000;
 
 export interface CleanupJob {
@@ -34,7 +33,6 @@ export function startCleanupJob(
 
   const first = setTimeout(() => void runOnce(), FIRST_RUN_DELAY_MS);
   const interval = setInterval(() => void runOnce(), config.intervalMs);
-  // Background work must not keep the process alive during shutdown.
   first.unref();
   interval.unref();
 

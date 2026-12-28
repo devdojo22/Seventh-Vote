@@ -15,7 +15,6 @@ export function readRefreshCookie(req: Request): string | undefined {
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
 
-
 export function sendSession(res: Response, session: IssuedSession, secure: boolean): void {
   const lifetime = session.cookieMaxAgeMs === null ? {} : { maxAge: session.cookieMaxAgeMs };
   res.cookie(REFRESH_COOKIE_NAME, session.refreshToken, { ...baseOptions(secure), ...lifetime });

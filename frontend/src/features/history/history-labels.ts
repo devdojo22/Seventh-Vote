@@ -14,7 +14,6 @@ const OUTCOME_LABELS: Record<ServerSessionAnalysis['outcome'], string> = {
   no_quorum: 'No quorum',
 };
 
-/** One line for a saved session's result, from the analysis the server saved with the run. */
 export function savedOutcome(analysis: ServerSessionAnalysis): string {
   const { outcome, goalCount, target, direction, rule } = analysis;
   const label = OUTCOME_LABELS[outcome];

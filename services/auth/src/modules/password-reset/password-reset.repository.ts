@@ -37,10 +37,6 @@ export type PasswordChangeResult =
 
 class PasswordChangeConflict extends Error {}
 
-/**
- * Each change that succeeds stores its `audit` entry in the same transaction: both are saved, or neither is.
- * A refused change (throttled, used or expired link, no session, conflict) stores nothing here.
- */
 export interface PasswordResetRepository {
   createWithinLimits(
     token: NewPasswordResetToken,

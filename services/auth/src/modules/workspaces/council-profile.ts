@@ -14,7 +14,6 @@ const SECTIONS = [
   'research',
 ] as const satisfies readonly (keyof CouncilProfile)[];
 
-/** A stored value this service can't read is treated as not set, like an unreadable vote action. */
 export function councilProfileOf(workspace: CouncilProfileColumn): CouncilProfile | null {
   if (workspace.councilProfile === null) return null;
   const parsed = councilProfileSchema.safeParse(workspace.councilProfile);
@@ -25,7 +24,6 @@ export function toCouncilProfileColumn(
   profile: CouncilProfile | null,
 ): Prisma.InputJsonValue | typeof Prisma.DbNull {
   if (profile === null) return Prisma.DbNull;
-  // Field by field, so the stored object holds only the validated fields.
   const { rulesOfProcedure, procedure, research } = profile;
   return {
     termLabel: profile.termLabel,
@@ -50,10 +48,6 @@ export function toCouncilProfileColumn(
   };
 }
 
-/**
- * Names the sections that changed (comma-separated, since audit meta is flat), never their text: the audit log
- * is not a copy of the profile.
- */
 export function councilProfileAuditMeta(before: CouncilProfile | null, after: CouncilProfile | null): AuditMeta {
   const changed = SECTIONS.filter((section) => {
     if (before === null || after === null) return before !== after;

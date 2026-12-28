@@ -82,7 +82,7 @@ function tallySegments(
 }
 
 export function movabilityOf(analysis: SessionAnalysis, row: PresentMemberRow): number {
-  return analysis.movability[row.member.id] ?? 0; // every present member has one (checked on load)
+  return analysis.movability[row.member.id] ?? 0;
 }
 
 export function toSessionAnalysis(

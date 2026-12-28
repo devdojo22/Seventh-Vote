@@ -24,17 +24,12 @@ interface SessionBody {
   role: string | null;
 }
 
-/** What one request sent back: status, parsed JSON body (if any) and the refresh cookie it set, if it set one. */
 interface Reply {
   status: number;
   body: unknown;
   setCookie: string | undefined;
 }
 
-/**
- * The browser's whole sign-in session over real HTTP: the refresh token only ever travels in the `sv_refresh`
- * cookie, exactly as the frontend sends it, and every step is checked against what the database then holds.
- */
 void describe('session flow over HTTP', { skip: skipWithoutDatabase }, () => {
   let harness: TestHarness;
   let passwordHash: string;
@@ -73,7 +68,6 @@ void describe('session flow over HTTP', { skip: skipWithoutDatabase }, () => {
     };
   }
 
-  /** The token value a Set-Cookie header carries for `sv_refresh`. */
   function cookieValue(setCookie: string | undefined): string {
     const value = setCookie === undefined ? undefined : /^sv_refresh=([^;]*)/.exec(setCookie)?.[1];
     if (value === undefined || value === '') throw new Error(`no refresh cookie was set: ${String(setCookie)}`);
@@ -87,7 +81,6 @@ void describe('session flow over HTTP', { skip: skipWithoutDatabase }, () => {
     return value;
   }
 
-  /** A string the reply's body must carry. */
   function text(reply: Reply, name: string): string {
     const value = field(reply, name);
     if (typeof value !== 'string') throw new Error(`no string "${name}" in ${JSON.stringify(reply.body)}`);
@@ -145,7 +138,6 @@ void describe('session flow over HTTP', { skip: skipWithoutDatabase }, () => {
     return { user, first, second };
   }
 
-  /** Password, then the emailed code, as the sign-in page does it: the session it ends with. */
   async function signInOverHttp(email: string, password: string): Promise<{ session: SessionBody; refresh: string }> {
     const login = await send('POST', '/auth/login', {
       body: { email, password, remember: false },
@@ -167,7 +159,6 @@ void describe('session flow over HTTP', { skip: skipWithoutDatabase }, () => {
   void test('sign-in, refresh, workspace switch, password change and logout all work through the cookie', async () => {
     const { user, first, second } = await userInTwoWorkspaces();
 
-    // 1. Sign in: password, then the emailed code. The refresh cookie is httpOnly, strict and scoped to /auth.
     const login = await send('POST', '/auth/login', {
       body: { email: user.email, password: PASSWORD, remember: false },
     });
@@ -192,7 +183,6 @@ void describe('session flow over HTTP', { skip: skipWithoutDatabase }, () => {
     });
     assert.equal(me.status, 200);
 
-    // 2. Refresh: the cookie is rotated and the new access token works.
     const refreshed = await send('POST', '/auth/refresh', { cookie: refresh });
     assert.equal(refreshed.status, 200, `refresh: ${JSON.stringify(refreshed.body)}`);
     const afterRefresh = sessionBody(refreshed);
@@ -210,7 +200,6 @@ void describe('session flow over HTTP', { skip: skipWithoutDatabase }, () => {
     );
     assert.equal((await liveTokens(user.id)).length, 1, 'one live refresh token per session');
 
-    // 3. Switch workspace: a new session in the other workspace; the old refresh token is ended.
     const target = signedIn.workspaceId === first.id ? second : first;
     const switched = await send('POST', '/auth/session/workspace', {
       bearer: afterRefresh.accessToken,
@@ -229,7 +218,6 @@ void describe('session flow over HTTP', { skip: skipWithoutDatabase }, () => {
     assert.equal(switchEntries[0]?.workspaceId, target.id);
     assert.equal((await liveTokens(user.id)).length, 1, 'the switched-from refresh token is revoked');
 
-    // 4. Change password: a fresh session; every older access token stops working.
     const changed = await send('POST', '/auth/password/change', {
       bearer: inTarget.accessToken,
       cookie: refresh,
@@ -256,7 +244,6 @@ void describe('session flow over HTTP', { skip: skipWithoutDatabase }, () => {
     );
     assert.equal((await send('POST', '/auth/refresh', { cookie: beforeChange })).status, 401);
 
-    // 5. Log out: 204, the cookie is cleared, and neither the access token nor the refresh cookie works after.
     const logout = await send('POST', '/auth/logout', { cookie: refresh });
     assert.equal(logout.status, 204);
     assert.match(logout.setCookie ?? '', /^sv_refresh=;/, 'logout clears the cookie');
@@ -273,7 +260,6 @@ void describe('session flow over HTTP', { skip: skipWithoutDatabase }, () => {
     assert.equal((await send('POST', '/auth/refresh', { cookie: refresh })).status, 401);
     assert.equal((await liveTokens(user.id)).length, 0);
 
-    // 6. Only the new password signs in now.
     const oldPassword = await send('POST', '/auth/login', {
       body: { email: user.email, password: PASSWORD, remember: false },
     });

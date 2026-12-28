@@ -58,7 +58,6 @@ export function describeThreshold(threshold: VoteThreshold, bodySize: number): s
   }
 }
 
-
 const optionalNumber = z.union([z.number(), z.nan()]);
 
 const actionRowSchema = z.object({

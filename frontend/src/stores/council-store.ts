@@ -28,7 +28,6 @@ const EMPTY = {
   membersById: {},
 };
 
-
 export const useCouncilStore = create<CouncilState>()((set) => ({
   ...EMPTY,
   workspaceId: null,
@@ -53,7 +52,7 @@ export const useCouncilStore = create<CouncilState>()((set) => ({
           }
         : {},
     ),
- 
+
   setFailed: (workspaceId, error) =>
     set((state) =>
       state.workspaceId !== workspaceId

@@ -1,10 +1,8 @@
 import { z } from 'zod';
-import { RECORD_OUTCOMES, RECORD_TYPES, SIMULATION_BASES, STANCE_LABELS } from './dossier'; // M4/01
+import { RECORD_OUTCOMES, RECORD_TYPES, SIMULATION_BASES, STANCE_LABELS } from './dossier';
 
 const source = { source_name: z.string(), source_url: z.string() };
 
-// M6: worked out by the API (simulation/voting.py member_facts) and sent with GET /api/council; the frontend only
-// shows them. The same values the simulator ranks members with.
 export const RECORD_DEPTH_LABELS = ['Strong', 'Moderate', 'Thin'] as const;
 export const MAYOR_POSTURES = ['ally', 'independent', 'critic'] as const;
 export const recordDepthSchema = z.object({

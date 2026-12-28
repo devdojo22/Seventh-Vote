@@ -108,7 +108,6 @@ export interface VoteRules {
 
 export type VoteProcedure = Pick<VoteRules, 'actions' | 'recusal' | 'tieBreak'>;
 
-/** Display text around a workspace's simulations. An empty string means "not set": the frontend shows neutral text. */
 export interface CouncilProfile {
   termLabel: string;
   snapshotLabel: string;
@@ -173,7 +172,6 @@ export interface InvitationAcceptedResponse {
   accepted: true;
   workspaceId: string;
 }
-
 
 export interface AccessResponse {
   id: string;

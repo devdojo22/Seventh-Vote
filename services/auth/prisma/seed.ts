@@ -5,11 +5,6 @@ import { newPasswordSchema } from '../src/modules/authentication/authentication.
 import { actionVoteRuleSchema } from '../src/modules/workspaces/workspace.validation.js';
 import { emailSchema } from '../src/shared/validation/email.js';
 
-/**
- * The Memphis City Council's Rules of Procedure for action types other than ordinary passage. Migration 0019 sets
- * these on an existing workspace, but on a fresh database it runs before this seed creates the workspace, so the
- * seed sets them too. Keep the two in sync.
- */
 const MEMPHIS_WORKSPACE_SLUG = 'memphis-city-council';
 const MEMPHIS_VOTE_ACTIONS = [
   { id: 'censure', label: 'Censure of a member', threshold: { type: 'count', needed: 9 },
@@ -25,7 +20,6 @@ const MEMPHIS_VOTE_ACTIONS = [
   { id: 'consent', label: 'Consent-routed item', threshold: { type: 'consent' },
     note: 'Rule 45 · one objection removes the item from consent', verified: true },
 ] satisfies Prisma.InputJsonObject[];
-// The same check a save through the API makes, so the seed can't store a rule the service would reject.
 z.array(actionVoteRuleSchema).parse(MEMPHIS_VOTE_ACTIONS);
 
 const seedEnvironmentSchema = z.object({
@@ -57,7 +51,6 @@ try {
     update: {},
     create: { name: env.SEED_WORKSPACE_NAME, slug: env.SEED_WORKSPACE_SLUG },
   });
-  // Only while no action types are saved, so a re-run keeps any the Principal has saved.
   const noActionsSaved = Array.isArray(workspace.voteActions) && workspace.voteActions.length === 0;
   if (workspace.slug === MEMPHIS_WORKSPACE_SLUG && noActionsSaved) {
     await prisma.workspace.update({ where: { id: workspace.id }, data: { voteActions: MEMPHIS_VOTE_ACTIONS } });

@@ -80,7 +80,6 @@ export function SessionForm({ defaultValues, onRun, busy = false }: SessionFormP
     present: count('present'),
     recused: count('recused'),
   });
-  // An answer for an earlier action type or attendance stays up (no flicker) but is marked as updating.
   const preview =
     threshold === undefined || (threshold === null && stale)
       ? 'Working out the threshold…'

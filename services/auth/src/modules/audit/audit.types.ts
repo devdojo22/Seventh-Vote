@@ -1,4 +1,3 @@
-/** Dotted event names written to auth.audit_log. */
 export type AuditAction =
   | 'auth.login'
   | 'auth.login_failed'
@@ -34,7 +33,6 @@ export type AuditAction =
   | 'membership.updated'
   | 'membership.removed';
 
-/** Flat, non-secret context. Never put passwords, tokens, hashes or one-time codes here. */
 export type AuditMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 export interface AuditActor {
@@ -45,7 +43,6 @@ export interface AuditActor {
 export interface AuditEntry {
   action: AuditAction;
   userId: string | null;
-  /** The workspace the event happened in, taken only from verified server-side state; null when none applies. */
   workspaceId?: string | null;
   ip: string | null;
   meta?: AuditMeta;

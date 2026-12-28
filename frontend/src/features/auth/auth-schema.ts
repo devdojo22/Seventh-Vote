@@ -96,7 +96,6 @@ const PASSPHRASE_LENGTH = 16;
 
 const CHARACTER_CLASSES = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/];
 
-
 export function passwordStrength(password: string): PasswordStrength | null {
   if (!password) return null;
   if (password.length < PASSWORD_MIN_LENGTH) return 'weak';

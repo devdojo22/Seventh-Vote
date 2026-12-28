@@ -1,5 +1,3 @@
-// M6: a session's threshold is worked out by the server only (GET /api/simulations/threshold for the form's preview,
-// the run's analysis afterwards); these helpers only build and describe rules.
 import type { ActionRule, Threshold, VoteProcedure } from '@/types/simulation';
 
 export const DEFAULT_PROCEDURE: VoteProcedure = { recusal: 'excluded', tieBreak: 'fails' };

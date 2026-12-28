@@ -25,11 +25,9 @@ type SavedVoteRules = Pick<
 export interface WorkspaceInfo {
   name: string;
   voteRules: SavedVoteRules | null;
-  /** The workspace's own display text, from the auth service; null: neutral text. */
   councilProfile: CouncilProfileSettings | null;
 }
 
-// Every workspace starts from an empty agenda item: no council's own item is built in.
 const SESSION_DEFAULTS: SessionDefaults = {
   title: '',
   desc: '',
@@ -157,7 +155,6 @@ export const NEUTRAL_COUNCIL_TEXT = {
     'Any one member may pull an item from consent for normal handling. Focus on objection risk, not a passage count.',
 } as const;
 
-/** Text the workspace left empty falls back to the neutral wording. */
 function orNeutral(text: string | undefined, neutral: string): string {
   return text?.trim() ? text : neutral;
 }

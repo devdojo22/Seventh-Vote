@@ -7,7 +7,6 @@ const text = (max: number) =>
     .trim()
     .max(max, `Use at most ${String(max)} characters.`);
 
-/** One caveat per line; blank lines are ignored. */
 export function caveatLines(value: string): string[] {
   return value
     .split('\n')
@@ -15,7 +14,6 @@ export function caveatLines(value: string): string[] {
     .filter(Boolean);
 }
 
-/** Flat, so every input registers by name. Pairs that belong together are checked together. */
 export const councilProfileFormSchema = z
   .object({
     termLabel: text(LIMITS.termLabel),
@@ -101,10 +99,8 @@ export function toCouncilProfileFormValues(
   };
 }
 
-/** The server takes single-line text, so a line break typed in a text area becomes a space. */
 const oneLine = (value: string) => value.replace(/\s+/g, ' ').trim();
 
-/** A form left entirely empty clears the profile (null): the workspace then shows neutral text. */
 export function toCouncilProfile(values: CouncilProfileFormValues): CouncilProfileSettings | null {
   const profile: CouncilProfileSettings = {
     termLabel: oneLine(values.termLabel),

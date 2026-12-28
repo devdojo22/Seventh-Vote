@@ -5,7 +5,6 @@ export interface AuditRepository {
   insert(entry: AuditEntry): Promise<void>;
 }
 
-
 export async function insertAuditEntry(
   client: PrismaClient | Prisma.TransactionClient,
   { action, userId, workspaceId = null, ip, meta }: AuditEntry,

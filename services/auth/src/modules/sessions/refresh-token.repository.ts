@@ -32,30 +32,19 @@ export interface ClaimedSession {
   securityVersion: number;
 }
 
-/**
- * How long after a refresh rotated a token logging out with it is still taken as that browser's own sign-out (a tab
- * that sent it while another tab's refresh was rotating it). Later it is a cookie the browser no longer holds.
- */
 export const LOGOUT_ROTATION_GRACE_MS = 60 * 1000;
 
-/**
- * What logging out with a token did: `ended` its sign-in session; or, for a token rotated away longer ago than
- * LOGOUT_ROTATION_GRACE_MS, `reused`: treated as theft, as in consume, so every session of the user was ended.
- */
 export interface RevokedSession {
   status: 'ended' | 'reused';
   userId: string;
   workspaceId: string | null;
 }
 
-/** A completed sign-in: its audit entries, and the first-time email verification it may carry. */
 export interface SignInRecord {
   login: AuditEntry;
-  /** Set when this sign-in also verifies the address; its entry is stored only if the address was unverified. */
   emailVerification: { at: Date; audit: AuditEntry } | null;
 }
 
-/** The token that continues a session in another workspace, built from the one it replaces, its entry and result. */
 export interface SessionSwitch<T> {
   token: NewRefreshToken;
   audit: AuditEntry;
@@ -64,13 +53,7 @@ export interface SessionSwitch<T> {
 
 export interface RefreshTokenRepository {
   create(token: NewRefreshToken): Promise<void>;
-  /** Stores the sign-in's token, email verification and audit entries in one transaction: all or nothing. */
   createSignIn(token: NewRefreshToken, record: SignInRecord): Promise<void>;
-  /**
-   * In one transaction: claims the caller's token, stores the token `next` builds from it, and its entry; returns
-   * `next`'s result. Null when the token is not the user's, already revoked or expired (nothing changes), or from an
-   * older sign-in (it is revoked, and nothing else is stored).
-   */
   switchSession<T>(
     tokenHash: string,
     userId: string,
@@ -82,7 +65,6 @@ export interface RefreshTokenRepository {
 
   findPersistence(tokenHash: string, userId: string, now: Date): Promise<boolean | null>;
   revoke(tokenHash: string, now: Date): Promise<RevokedSession | null>;
-  /** True while the sign-in session still has an unrevoked, unexpired token; access tokens depend on it. */
   isSessionLive(sessionId: string, userId: string, now: Date): Promise<boolean>;
 }
 
@@ -130,7 +112,6 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
         data: { revokedAt: now },
       });
       if (count !== 1) return null;
-      // A token from an older sign-in stays revoked, as before, but continues nothing.
       if (!(await isCurrentVersionIn(tx, userId, stored.securityVersion))) return null;
       const { token, audit, result } = next({
         sessionId: stored.sessionId,
@@ -180,10 +161,6 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
     return { status: 'reused', userId: stored.userId, workspaceId: stored.workspaceId };
   }
 
-  /**
-   * Suspected theft: end every session and move the security version, which also rejects any access token or
-   * half-finished sign-in the holder of the stolen token may already have.
-   */
   private async endEverySession(userId: string, now: Date): Promise<void> {
     await this.prisma.$transaction([
       this.prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } }),
@@ -208,15 +185,11 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepository {
     const session = { sessionId: stored.sessionId, userId: stored.userId, revokedAt: null };
     const rotatedAt = stored.rotated ? stored.revokedAt : null;
     if (rotatedAt !== null && now.getTime() - rotatedAt.getTime() >= LOGOUT_ROTATION_GRACE_MS) {
-      // Rotated away a while ago, so whoever presents it is not the browser that holds the session now: the same
-      // reuse consume treats as theft. An expired one is ignored, as there.
       if (stored.expiresAt < now) return null;
       const current = await this.prisma.refreshToken.findFirst({ where: session, orderBy: { createdAt: 'desc' } });
       await this.endEverySession(stored.userId, now);
       return { status: 'reused', userId: stored.userId, workspaceId: current?.workspaceId ?? stored.workspaceId };
     }
-    // The whole session ends, not just the token presented: a cookie left behind by a workspace switch, or rotated
-    // moments ago (a sign-out racing another tab's refresh), must not sign out while the newer token stays usable.
     return this.prisma.$transaction(async (tx): Promise<RevokedSession | null> => {
       const current = await tx.refreshToken.findFirst({ where: session, orderBy: { createdAt: 'desc' } });
       const { count } = await tx.refreshToken.updateMany({ where: session, data: { revokedAt: now } });

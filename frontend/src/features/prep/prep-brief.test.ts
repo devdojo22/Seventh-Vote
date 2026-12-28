@@ -1,4 +1,3 @@
-// M5/04: 1-on-1 Prep carries the session's item details and shows the member's place in its vote.
 import { describe, expect, it } from 'vitest';
 import { toSessionAnalysis } from '@/features/session/session-analysis';
 import { ORDINARY, SESSION_INPUT, members, sessionRun } from '@/test/session-fixtures';

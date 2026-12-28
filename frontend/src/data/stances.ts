@@ -1,6 +1,5 @@
 import { ABSTAIN, type StanceDefinition, type StanceLabel } from '@/types/simulation';
 
-/** Ordered from strongest opposition to strongest support (the tally's order), Abstain beside Undecided. */
 export const STANCES: readonly StanceDefinition[] = [
   { label: 'Strong Oppose', pillClass: 'bg-brick text-white', barClass: 'bg-brick' },
   { label: 'Lean Oppose', pillClass: 'bg-brick-bg text-brick', barClass: 'bg-brick/50' },
