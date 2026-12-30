@@ -1,5 +1,9 @@
 import { ApiError, NetworkError } from '@/lib/api/http';
 
+export function isVersionConflict(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'version_conflict';
+}
+
 export function describeAccessError(error: unknown): string {
   if (error instanceof NetworkError)
     return 'Can’t reach Seventh Vote. Check your connection and try again.';

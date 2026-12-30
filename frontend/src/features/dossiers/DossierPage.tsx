@@ -381,6 +381,7 @@ function DossierView({ dossier, onChanged }: { dossier: DossierDetail; onChanged
       )}
       {dialog === 'archive' && (
         <ArchiveDossierDialog
+          memberId={member.id}
           name={member.name}
           busy={busy}
           error={dialogError}

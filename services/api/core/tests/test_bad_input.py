@@ -3,10 +3,11 @@ Covers the endpoints whose own tests don't already: council officers, dossier re
 (Dossiers, evidence, simulations and the threshold preview have theirs next to them.)"""
 
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from ai.tests.helpers import OTHER_WORKSPACE_ID, caller, make_dossier
-from council.models import CouncilOfficer, ReviewStatus
+from council.models import CouncilOfficer, Member, ReviewStatus
 
 LONG = "x" * 61
 
@@ -62,6 +63,27 @@ class CouncilOfficerBadInputTests(BadInputTestCase):
         url = reverse("council-officer-detail", kwargs={"pk": term["id"]})
         self.assertBadInput(self.client.put(url, {**self.valid, "endDate": "2025-01-01"}, format="json"), "endDate")
         self.assertEqual(str(CouncilOfficer.objects.get().end_date), "2026-12-31")
+
+    def test_archived_holder_is_marked_and_the_term_can_still_be_ended(self):
+        term = self.post(self.valid).json()
+        self.assertFalse(term["memberArchived"])
+        Member.objects.filter(pk=self.member_id).update(archived_at=timezone.now())
+
+        listed = self.client.get(reverse("council-officer-list")).json()
+        self.assertEqual([(t["id"], t["memberArchived"]) for t in listed], [(term["id"], True)])
+
+        url = reverse("council-officer-detail", kwargs={"pk": term["id"]})
+        response = self.client.put(url, {**self.valid, "endDate": "2026-06-30"}, format="json")
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(str(CouncilOfficer.objects.get().end_date), "2026-06-30")
+
+    def test_an_archived_member_cannot_be_given_a_term(self):
+        archived = str(make_dossier().member_id)
+        Member.objects.filter(pk=archived).update(archived_at=timezone.now())
+        self.assertBadInput(self.post({**self.valid, "memberId": archived}), "memberId")
+        term = self.post(self.valid).json()
+        url = reverse("council-officer-detail", kwargs={"pk": term["id"]})
+        self.assertBadInput(self.client.put(url, {**self.valid, "memberId": archived}, format="json"), "memberId")
 
 
 class ReviewBadInputTests(BadInputTestCase):

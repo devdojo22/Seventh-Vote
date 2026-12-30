@@ -24,6 +24,7 @@ import { SessionPage } from '@/features/session/SessionPage';
 import type { RouteHandle } from '@/lib/route-title';
 import { AppLayout } from './layout/AppLayout';
 import { AuthLayout } from './layout/AuthLayout';
+import { ErrorPage } from './layout/ErrorPage';
 import { RootLayout } from './layout/RootLayout';
 
 const page = (title: string): RouteHandle => ({ title });
@@ -31,6 +32,7 @@ const page = (title: string): RouteHandle => ({ title });
 export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
+    errorElement: <ErrorPage />,
     children: [
       {
         element: <AuthLayout />,

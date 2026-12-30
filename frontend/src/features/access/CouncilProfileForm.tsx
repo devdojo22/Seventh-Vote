@@ -7,13 +7,14 @@ import { CONTROL_CLASS, ErrorMessage, Field } from '@/components/ui/Field';
 import { describedBy } from '@/lib/aria';
 import { useAppStore } from '@/stores/app-store';
 import { updateCouncilProfile, type WorkspaceSettings } from './access-api';
-import { describeAccessError } from './access-errors';
+import { describeAccessError, isVersionConflict } from './access-errors';
 import {
   councilProfileFormSchema,
   toCouncilProfile,
   toCouncilProfileFormValues,
   type CouncilProfileFormValues,
 } from './council-profile-form';
+import { SettingsConflict } from './SettingsConflict';
 
 type FieldName = keyof CouncilProfileFormValues;
 
@@ -104,12 +105,15 @@ const SECTIONS: SectionSpec[] = [
 export function CouncilProfileForm({
   settings,
   onSaved,
+  onReload,
 }: {
   settings: WorkspaceSettings;
   onSaved: (settings: WorkspaceSettings) => void;
+  onReload: () => void;
 }) {
   const showToast = useAppStore((s) => s.showToast);
   const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
   const {
     register,
     handleSubmit,
@@ -121,11 +125,13 @@ export function CouncilProfileForm({
 
   const onValid = async (values: CouncilProfileFormValues) => {
     setError(null);
+    setConflict(false);
     try {
-      onSaved(await updateCouncilProfile(settings.workspaceId, toCouncilProfile(values)));
+      onSaved(await updateCouncilProfile(settings, toCouncilProfile(values)));
       showToast('Council profile saved');
     } catch (caught) {
-      setError(describeAccessError(caught));
+      if (isVersionConflict(caught)) setConflict(true);
+      else setError(describeAccessError(caught));
     }
   };
 
@@ -173,6 +179,7 @@ export function CouncilProfileForm({
           </fieldset>
         ))}
 
+        {conflict && <SettingsConflict onReload={onReload} />}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
             {isSubmitting ? 'Saving…' : 'Save council profile'}

@@ -157,24 +157,26 @@ export function createWorkspaceController(workspaces: WorkspaceService): Workspa
     },
 
     updateSettings: async (req: Request, res: Response) => {
-      const { voteRules } = parseBody(updateSettingsSchema, req.body);
+      const { voteRules, expectedUpdatedAt } = parseBody(updateSettingsSchema, req.body);
       res.json(
         await workspaces.updateVoteRules(
           accessClaims(req).sub,
           workspaceAccess(req).workspaceId,
           voteRules,
+          expectedUpdatedAt,
           requestContext(req),
         ),
       );
     },
 
     updateCouncilProfile: async (req: Request, res: Response) => {
-      const { councilProfile } = parseBody(updateCouncilProfileSchema, req.body);
+      const { councilProfile, expectedUpdatedAt } = parseBody(updateCouncilProfileSchema, req.body);
       res.json(
         await workspaces.updateCouncilProfile(
           accessClaims(req).sub,
           workspaceAccess(req).workspaceId,
           councilProfile,
+          expectedUpdatedAt,
           requestContext(req),
         ),
       );

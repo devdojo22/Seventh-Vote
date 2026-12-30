@@ -10,6 +10,7 @@ const officerSchema = z.object({
   office: z.enum(OFFICES),
   memberId: z.string(),
   memberName: z.string(),
+  memberArchived: z.boolean().default(false),
   title: z.string(),
   startDate: z.string().nullable(),
   endDate: z.string().nullable(),
@@ -19,13 +20,14 @@ const officerSchema = z.object({
 
 type OfficerResponse = z.infer<typeof officerSchema>;
 
-export type OfficerTermInput = Omit<OfficerTerm, 'id' | 'memberName'>;
+export type OfficerTermInput = Omit<OfficerTerm, 'id' | 'memberName' | 'memberArchived'>;
 
 const toTerm = (o: OfficerResponse): OfficerTerm => ({
   id: o.id,
   office: o.office,
   memberId: o.memberId,
   memberName: o.memberName,
+  memberArchived: o.memberArchived,
   title: o.title,
   start: o.startDate,
   end: o.endDate,

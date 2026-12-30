@@ -176,7 +176,13 @@ void describe('invitation lifecycle and archived workspaces', { skip: skipWithou
     const before = await harness.prisma.auditLog.count({ where: { workspaceId: workspace.id } });
 
     await assertRejected(
-      harness.services.workspaces.updateCouncilProfile(principal.id, workspace.id, null, context),
+      harness.services.workspaces.updateCouncilProfile(
+        principal.id,
+        workspace.id,
+        null,
+        workspace.updatedAt.toISOString(),
+        context,
+      ),
       409,
       WORKSPACE_ARCHIVED,
     );

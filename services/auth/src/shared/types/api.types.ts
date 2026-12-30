@@ -6,7 +6,8 @@ export type ErrorCode =
   | 'too_many_attempts'
   | 'resend_cooldown'
   | 'account_exists'
-  | 'affiliate_seat_limit_reached';
+  | 'affiliate_seat_limit_reached'
+  | 'version_conflict';
 
 export interface ErrorResponse {
   error: string;

@@ -16,6 +16,7 @@ export interface OfficerTerm {
   office: Office;
   memberId: string;
   memberName: string;
+  memberArchived: boolean;
   title: string;
   start: string | null;
   end: string | null;
@@ -46,9 +47,13 @@ export function termStatus(term: OfficerTerm, date: string): TermStatus {
   return 'current';
 }
 
+function holds(term: OfficerTerm, office: Office, date: string): boolean {
+  return term.office === office && !term.memberArchived && covers(term, date);
+}
+
 export function officersOn(terms: readonly OfficerTerm[], date: string): CouncilOfficer[] {
   return OFFICES.filter((office) => terms.some((t) => t.office === office)).map((office) => {
-    const holder = terms.find((t) => t.office === office && covers(t, date));
+    const holder = terms.find((t) => holds(t, office, date));
     return holder
       ? { title: holder.title, name: holder.memberName }
       : { title: OFFICE_LABELS[office], name: 'Not set' };
@@ -66,9 +71,19 @@ export function nextChangeDate(terms: readonly OfficerTerm[], date: string): str
 export function vacantOffices(terms: readonly OfficerTerm[], date: string): Office[] {
   return OFFICES.filter(
     (office) =>
-      terms.some((t) => t.office === office) &&
-      !terms.some((t) => t.office === office && covers(t, date)),
+      terms.some((t) => t.office === office) && !terms.some((t) => holds(t, office, date)),
   );
+}
+
+export function officesHeldBy(
+  terms: readonly OfficerTerm[],
+  memberId: string,
+  date: string,
+): string[] {
+  return sortTerms(terms)
+    .filter((t) => t.memberId === memberId && termStatus(t, date) !== 'ended')
+    .map((t) => t.title)
+    .filter((title, index, all) => all.indexOf(title) === index);
 }
 
 function rangesOverlap(a: OfficerTerm, b: OfficerTerm): boolean {

@@ -1,4 +1,4 @@
-export type AuthBroadcast = 'signed-in' | 'signed-out';
+export type AuthBroadcast = 'signed-in' | 'signed-out' | 'workspace-changed';
 
 const CHANNEL_NAME = 'seventh-vote:auth';
 
@@ -17,7 +17,7 @@ function authChannel(): BroadcastChannel | null {
 }
 
 function isAuthBroadcast(value: unknown): value is AuthBroadcast {
-  return value === 'signed-in' || value === 'signed-out';
+  return value === 'signed-in' || value === 'signed-out' || value === 'workspace-changed';
 }
 
 export function broadcastAuth(message: AuthBroadcast): void {

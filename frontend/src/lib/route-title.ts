@@ -1,4 +1,7 @@
+import { useEffect } from 'react';
 import { useMatches } from 'react-router';
+
+const APP_NAME = 'Seventh Vote';
 
 export interface RouteHandle {
   title: string;
@@ -11,6 +14,16 @@ function hasTitle(handle: unknown): handle is RouteHandle {
     'title' in handle &&
     typeof handle.title === 'string'
   );
+}
+
+export function documentTitle(page: string | undefined): string {
+  return page ? `${page} · ${APP_NAME}` : APP_NAME;
+}
+
+export function useDocumentTitle(page: string | undefined): void {
+  useEffect(() => {
+    document.title = documentTitle(page);
+  }, [page]);
 }
 
 export function useRouteTitle(): string | undefined {

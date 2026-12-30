@@ -117,7 +117,10 @@ void test('duplicate ids and unknown recusal or tie-break values are rejected', 
 void test('the three-number checks still apply, and unknown fields are rejected', () => {
   assert.equal(voteRulesSchema.safeParse({ ...THREE_NUMBERS, majorityThreshold: 14 }).success, false);
   assert.equal(voteRulesSchema.safeParse({ ...THREE_NUMBERS, quorum: 14 }).success, false);
-  assert.equal(updateSettingsSchema.safeParse({ voteRules: THREE_NUMBERS, other: 1 }).success, false);
+  const expectedUpdatedAt = '2026-12-31T10:00:00.000Z';
+  assert.equal(updateSettingsSchema.safeParse({ voteRules: THREE_NUMBERS, expectedUpdatedAt }).success, true);
+  assert.equal(updateSettingsSchema.safeParse({ voteRules: THREE_NUMBERS, expectedUpdatedAt, other: 1 }).success, false);
+  assert.equal(updateSettingsSchema.safeParse({ voteRules: THREE_NUMBERS }).success, false);
 });
 
 void test('fields left out keep their saved values', () => {

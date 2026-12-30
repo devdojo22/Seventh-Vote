@@ -85,6 +85,12 @@ function toSettingsResponse(workspace: Workspace, canConfigure: boolean): Worksp
   };
 }
 
+function assertUnchangedSince(current: Workspace, expectedUpdatedAt: string): void {
+  if (current.updatedAt.getTime() !== new Date(expectedUpdatedAt).getTime()) {
+    throw new HttpError(409, 'Someone else changed these settings since you opened them', { code: 'version_conflict' });
+  }
+}
+
 function actorOf(actorId: string, context: RequestContext): AuditActor {
   return { userId: actorId, ip: context.ip };
 }
@@ -331,12 +337,14 @@ export class WorkspaceService {
     actorId: string,
     workspaceId: string,
     input: VoteRulesInput,
+    expectedUpdatedAt: string,
     context: RequestContext,
   ): Promise<WorkspaceSettingsResponse> {
     const workspace = await inActiveWorkspace(
       this.deps.workspaces.updateVoteRules(
         workspaceId,
         (current) => {
+          assertUnchangedSince(current, expectedUpdatedAt);
           const rules = mergeVoteRules(input, current);
           const problems = voteRulesProblems(rules);
           if (problems.length > 0) {
@@ -358,15 +366,19 @@ export class WorkspaceService {
     actorId: string,
     workspaceId: string,
     profile: CouncilProfile | null,
+    expectedUpdatedAt: string,
     context: RequestContext,
   ): Promise<WorkspaceSettingsResponse> {
     const workspace = await inActiveWorkspace(
       this.deps.workspaces.updateCouncilProfile(
         workspaceId,
-        (current) => ({
-          update: { councilProfile: toCouncilProfileColumn(profile) },
-          auditMeta: councilProfileAuditMeta(councilProfileOf(current), profile),
-        }),
+        (current) => {
+          assertUnchangedSince(current, expectedUpdatedAt);
+          return {
+            update: { councilProfile: toCouncilProfileColumn(profile) },
+            auditMeta: councilProfileAuditMeta(councilProfileOf(current), profile),
+          };
+        },
         actorOf(actorId, context),
       ),
     );

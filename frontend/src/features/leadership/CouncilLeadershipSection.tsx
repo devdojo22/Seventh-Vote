@@ -99,7 +99,9 @@ export function CouncilLeadershipSection({ canConfigure }: { canConfigure: boole
     name: m.name,
     district: m.district,
   }));
+  const editedMemberId = dialog.mode === 'edit' ? dialog.term.memberId : null;
   for (const t of list) {
+    if (t.memberArchived && t.memberId !== editedMemberId) continue;
     if (!memberOptions.some((o) => o.id === t.memberId)) {
       memberOptions.push({ id: t.memberId, name: t.memberName, district: '' });
     }
@@ -208,7 +210,7 @@ export function CouncilLeadershipSection({ canConfigure }: { canConfigure: boole
           </div>
 
           <Card padded={false}>
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full min-w-[820px] border-collapse text-left text-[13.5px]">
                 <caption className="sr-only">Council officer terms</caption>
                 <thead>
@@ -233,7 +235,14 @@ export function CouncilLeadershipSection({ canConfigure }: { canConfigure: boole
                         <td className="px-4 py-3.5 font-semibold text-navy">
                           {OFFICE_LABELS[term.office]}
                         </td>
-                        <td className="px-4 py-3.5 text-ink">{term.memberName}</td>
+                        <td className="px-4 py-3.5 text-ink">
+                          {term.memberName}
+                          {term.memberArchived && (
+                            <Badge className="ml-2 border border-line bg-paper text-muted">
+                              Archived
+                            </Badge>
+                          )}
+                        </td>
                         <td className="px-4 py-3.5 text-ink">{term.title}</td>
                         <td className="px-4 py-3.5 whitespace-nowrap text-ink">
                           {formatTerm(term)}

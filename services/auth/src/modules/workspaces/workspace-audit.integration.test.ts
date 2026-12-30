@@ -213,12 +213,15 @@ void describe('workspace actions and their audit entries', { skip: skipWithoutDa
     const memberPath = `/auth/workspaces/${workspace.id}/members/${affiliate.id}`;
     const principalPath = `/auth/workspaces/${workspace.id}/members/${principal.id}`;
 
+    const expectedUpdatedAt = workspace.updatedAt.toISOString();
     const invalid = await callApi(harness, 'PUT', settingsPath, principalToken, {
       voteRules: { bodySize: 13, majorityThreshold: 14, quorum: 7 },
+      expectedUpdatedAt,
     });
     assert.equal(invalid.status, 400);
     const saved = await callApi(harness, 'PUT', settingsPath, principalToken, {
       voteRules: { bodySize: 13, majorityThreshold: 7, quorum: 7 },
+      expectedUpdatedAt,
     });
     assert.equal(saved.status, 200);
     assert.equal((await callApi(harness, 'PATCH', memberPath, principalToken, { canEditDossiers: true })).status, 200);
@@ -264,17 +267,24 @@ void describe('workspace actions and their audit entries', { skip: skipWithoutDa
       research: { sourceCaveats: ['Recaps are unverified.'], knownLimitations: '' },
     };
 
-    assert.equal((await callApi(harness, 'PUT', path, affiliateToken, { councilProfile: profile })).status, 403);
+    const expectedUpdatedAt = workspace.updatedAt.toISOString();
+    const body = { councilProfile: profile, expectedUpdatedAt };
+    assert.equal((await callApi(harness, 'PUT', path, affiliateToken, body)).status, 403);
     const insecure = { ...profile, rulesOfProcedure: { ...profile.rulesOfProcedure, url: 'http://example.gov' } };
-    assert.equal((await callApi(harness, 'PUT', path, principalToken, { councilProfile: insecure })).status, 400);
+    const insecureBody = { councilProfile: insecure, expectedUpdatedAt };
+    assert.equal((await callApi(harness, 'PUT', path, principalToken, insecureBody)).status, 400);
 
-    const saved = await callApi(harness, 'PUT', path, principalToken, { councilProfile: profile });
+    const saved = await callApi(harness, 'PUT', path, principalToken, body);
     assert.equal(saved.status, 200);
     assert.deepEqual(await councilProfileIn(saved), profile);
     const read = await callApi(harness, 'GET', `/auth/workspaces/${workspace.id}/settings`, affiliateToken);
     assert.deepEqual(await councilProfileIn(read), profile);
 
-    const cleared = await callApi(harness, 'PUT', path, principalToken, { councilProfile: null });
+    const current = await harness.prisma.workspace.findUniqueOrThrow({ where: { id: workspace.id } });
+    const cleared = await callApi(harness, 'PUT', path, principalToken, {
+      councilProfile: null,
+      expectedUpdatedAt: current.updatedAt.toISOString(),
+    });
     assert.equal(await councilProfileIn(cleared), null);
     const stored = await harness.prisma.workspace.findUnique({ where: { id: workspace.id } });
     assert.equal(stored?.councilProfile, null, 'cleared to a database NULL');
@@ -308,11 +318,41 @@ void describe('workspace actions and their audit entries', { skip: skipWithoutDa
     };
 
     await withFailingAuditFor(workspace, async () => {
-      assert.equal((await callApi(harness, 'PUT', path, principalToken, { councilProfile: profile })).status, 500);
+      const body = { councilProfile: profile, expectedUpdatedAt: workspace.updatedAt.toISOString() };
+      assert.equal((await callApi(harness, 'PUT', path, principalToken, body)).status, 500);
     });
 
     const stored = await harness.prisma.workspace.findUnique({ where: { id: workspace.id } });
     assert.equal(stored?.councilProfile, null, 'the profile was not saved');
+  });
+
+  void test('a save based on settings someone else has changed since is refused and changes nothing', async () => {
+    const { workspace, principalToken } = await workspaceWithPrincipal();
+    const settingsPath = `/auth/workspaces/${workspace.id}/settings`;
+    const opened = workspace.updatedAt.toISOString();
+    const rules = (bodySize: number, expectedUpdatedAt: string) => ({
+      voteRules: { bodySize, majorityThreshold: 5, quorum: 5 },
+      expectedUpdatedAt,
+    });
+
+    const [first, second] = await Promise.all([
+      callApi(harness, 'PUT', settingsPath, principalToken, rules(9, opened)),
+      callApi(harness, 'PUT', settingsPath, superAdminToken, rules(11, opened)),
+    ]);
+    assert.deepEqual([first.status, second.status].sort(), [200, 409], 'only one of two saves at once goes through');
+    const refused = first.status === 409 ? first : second;
+    assert.match(await refused.text(), /"code":"version_conflict"/);
+
+    const saved = await harness.prisma.workspace.findUniqueOrThrow({ where: { id: workspace.id } });
+    assert.equal(saved.voteBodySize, first.status === 200 ? 9 : 11);
+    const profilePath = `/auth/workspaces/${workspace.id}/council-profile`;
+    const staleProfile = { councilProfile: null, expectedUpdatedAt: opened };
+    assert.equal((await callApi(harness, 'PUT', profilePath, principalToken, staleProfile)).status, 409);
+    assert.equal((await entries(workspace.id, 'workspace.settings_updated')).length, 1);
+    assert.equal((await entries(workspace.id, 'workspace.profile_updated')).length, 0);
+
+    const retried = await callApi(harness, 'PUT', settingsPath, principalToken, rules(10, saved.updatedAt.toISOString()));
+    assert.equal(retried.status, 200, 'saving again from the latest settings works');
   });
 
   void test('creating a workspace and revoking an invitation store one entry each', async () => {
@@ -351,7 +391,10 @@ void describe('workspace actions and their audit entries', { skip: skipWithoutDa
     assert.equal((await callApi(harness, 'GET', `/auth/workspaces/${mine.id}/settings`, affiliateToken)).status, 200);
     assert.equal((await callApi(harness, 'GET', `/auth/workspaces/${mine.id}/members`, affiliateToken)).status, 403);
     assert.equal((await callApi(harness, 'GET', `/auth/workspaces/${theirs.id}/settings`, affiliateToken)).status, 403);
-    const rules = { voteRules: { bodySize: 9, majorityThreshold: 5, quorum: 5 } };
+    const rules = {
+      voteRules: { bodySize: 9, majorityThreshold: 5, quorum: 5 },
+      expectedUpdatedAt: mine.updatedAt.toISOString(),
+    };
     assert.equal((await callApi(harness, 'PUT', `/auth/workspaces/${mine.id}/settings`, affiliateToken, rules)).status, 403);
 
     const support = await callApi(harness, 'GET', `/auth/workspaces/${theirs.id}/members`, superAdminToken);

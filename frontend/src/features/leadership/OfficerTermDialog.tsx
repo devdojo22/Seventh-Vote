@@ -97,6 +97,7 @@ export function OfficerTermDialog({
       office: values.office,
       memberId: values.memberId,
       memberName: member?.name ?? term?.memberName ?? values.memberId,
+      memberArchived: term?.memberId === values.memberId && term.memberArchived,
       title: values.title,
       start: values.start || null,
       end: values.end || null,

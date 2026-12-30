@@ -35,8 +35,9 @@ import {
   updateVoteRules,
   type WorkspaceSettings,
 } from './access-api';
-import { describeAccessError } from './access-errors';
+import { describeAccessError, isVersionConflict } from './access-errors';
 import { CouncilProfileForm } from './CouncilProfileForm';
+import { SettingsConflict } from './SettingsConflict';
 import {
   describeThreshold,
   newActionRow,
@@ -298,12 +299,15 @@ function ActionRowEditor({
 function VoteRulesForm({
   settings,
   onSaved,
+  onReload,
 }: {
   settings: WorkspaceSettings;
   onSaved: (settings: WorkspaceSettings) => void;
+  onReload: () => void;
 }) {
   const showToast = useAppStore((s) => s.showToast);
   const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
   const {
     register,
     control,
@@ -319,11 +323,13 @@ function VoteRulesForm({
 
   const onValid = async (values: VoteRulesFormValues) => {
     setError(null);
+    setConflict(false);
     try {
-      onSaved(await updateVoteRules(settings.workspaceId, toVoteRules(values)));
+      onSaved(await updateVoteRules(settings, toVoteRules(values)));
       showToast('Vote rules saved');
     } catch (caught) {
-      setError(describeAccessError(caught));
+      if (isVersionConflict(caught)) setConflict(true);
+      else setError(describeAccessError(caught));
     }
   };
 
@@ -443,6 +449,7 @@ function VoteRulesForm({
           </button>
         </fieldset>
 
+        {conflict && <SettingsConflict onReload={onReload} />}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <Button type="submit" disabled={isSubmitting} aria-busy={isSubmitting}>
             {isSubmitting ? 'Saving…' : 'Save vote rules'}
@@ -500,11 +507,13 @@ export function WorkspaceSettingsPage() {
                 key={JSON.stringify([loaded.settings.voteRules, loaded.settings.voteProcedure])}
                 settings={loaded.settings}
                 onSaved={(settings) => setLoaded({ state: 'ready', settings })}
+                onReload={retry}
               />
               <CouncilProfileForm
                 key={JSON.stringify(loaded.settings.councilProfile)}
                 settings={loaded.settings}
                 onSaved={(settings) => setLoaded({ state: 'ready', settings })}
+                onReload={retry}
               />
             </>
           )}

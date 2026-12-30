@@ -78,11 +78,14 @@ void test('refuses unknown fields, missing sections, control characters and too 
   for (const value of invalid) assert.equal(councilProfileSchema.safeParse(value).success, false);
 });
 
-void test('the update body takes a profile or null, and nothing else', () => {
-  assert.equal(updateCouncilProfileSchema.safeParse({ councilProfile: PROFILE }).success, true);
-  assert.equal(updateCouncilProfileSchema.safeParse({ councilProfile: null }).success, true);
-  assert.equal(updateCouncilProfileSchema.safeParse({}).success, false);
-  assert.equal(updateCouncilProfileSchema.safeParse({ councilProfile: PROFILE, voteRules: {} }).success, false);
+void test('the update body takes a profile or null and the time it is based on, and nothing else', () => {
+  const expectedUpdatedAt = '2026-12-31T10:00:00.000Z';
+  const accepts = (body: object) => updateCouncilProfileSchema.safeParse(body).success;
+  assert.equal(accepts({ councilProfile: PROFILE, expectedUpdatedAt }), true);
+  assert.equal(accepts({ councilProfile: null, expectedUpdatedAt }), true);
+  assert.equal(accepts({ expectedUpdatedAt }), false);
+  assert.equal(accepts({ councilProfile: PROFILE }), false);
+  assert.equal(accepts({ councilProfile: PROFILE, expectedUpdatedAt, voteRules: {} }), false);
 });
 
 void test('a stored profile is read back; an unreadable one counts as not set', () => {

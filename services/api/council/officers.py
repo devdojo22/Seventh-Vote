@@ -1,7 +1,8 @@
 """The council offices (Chair, Vice Chair, Chair Emeritus) members hold on a date, read from the workspace's
 officer terms (CouncilOfficer). This is the same rule the Chamber page shows (frontend covers() in
 features/leadership/council-leadership.ts): a term covers a date when its start is unset or on or before it and
-its end is unset or on or after it."""
+its end is unset or on or after it. The Chamber also leaves out members whose dossier is archived; they never
+reach this function, since only active members are simulated."""
 
 from datetime import date
 

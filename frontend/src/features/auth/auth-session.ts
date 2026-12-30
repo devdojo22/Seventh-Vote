@@ -109,7 +109,12 @@ function refreshAccessToken({ fresh = false } = {}): Promise<string> {
     if (loaded !== null && tokenSubject(session.accessToken) !== loaded.id) {
       throw new SessionChangedError('The session now belongs to another user');
     }
+    const workspaceChanged = useAuthSessionStore.getState().workspaceId !== session.workspaceId;
     useAuthSessionStore.getState().rotateSession(session);
+    if (loaded !== null && workspaceChanged) {
+      useWorkspaceStore.getState().clearCalls();
+      void reloadCurrentUser().catch(() => undefined);
+    }
     return session.accessToken;
   })().finally(() => {
     if (refreshing?.promise === promise) refreshing = null;
@@ -177,6 +182,7 @@ export async function changeWorkspace(workspaceId: string): Promise<void> {
   );
   if (currentEpoch() !== epoch) return;
   useAuthSessionStore.getState().rotateSession(session);
+  broadcastAuth('workspace-changed');
   useWorkspaceStore.getState().clearCalls();
   await reloadCurrentUser();
 }
@@ -223,11 +229,11 @@ function onOtherTab(message: AuthBroadcast): void {
   } else if (user === null) {
     useAuthSessionStore.getState().invalidate();
   } else {
-    void followSignInElsewhere(user.id);
+    void followSessionElsewhere(user.id);
   }
 }
 
-async function followSignInElsewhere(userId: string): Promise<void> {
+async function followSessionElsewhere(userId: string): Promise<void> {
   const epoch = currentEpoch();
   const previousWorkspace = useAuthSessionStore.getState().workspaceId;
   try {
@@ -238,7 +244,7 @@ async function followSignInElsewhere(userId: string): Promise<void> {
   }
   const { workspaceId, user } = useAuthSessionStore.getState();
   if (currentEpoch() !== epoch || user?.id !== userId) return;
-  if (workspaceId !== previousWorkspace) useWorkspaceStore.getState().clearCalls();
+  if (workspaceId !== previousWorkspace) return; // the refresh already reloaded the user
   await reloadCurrentUser().catch(() => undefined);
 }
 

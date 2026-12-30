@@ -4,8 +4,9 @@ import { useAuthSessionStore } from '@/stores/auth-session-store';
 import { useVerificationChallengeStore } from '@/stores/verification-challenge-store';
 import { useWorkspaceStore } from '@/stores/workspace-store';
 import type { CurrentUser, SessionResponse } from './auth-api';
-import { logoutSession, refreshSession, fetchCurrentUser } from './auth-api';
+import { logoutSession, refreshSession, fetchCurrentUser, switchWorkspace } from './auth-api';
 import {
+  changeWorkspace,
   followOtherTabs,
   isSessionRejected,
   restoreSession,
@@ -277,6 +278,54 @@ describe('other tabs', () => {
       user: USER,
     });
     expect(useWorkspaceStore.getState().calls).toEqual({ 'member-1': 'Lean Support' });
+  });
+
+  it('switching workspace here tells the other tabs', async () => {
+    const heard: unknown[] = [];
+    otherTab.addEventListener('message', (event) => heard.push(event.data));
+    vi.mocked(switchWorkspace).mockResolvedValue({
+      ...sessionFor('user-1', 2),
+      workspaceId: 'workspace-b',
+    });
+
+    await changeWorkspace('workspace-b');
+
+    expect(heard).toEqual(['workspace-changed']);
+  });
+
+  it('follows a workspace switch made in another tab at once', async () => {
+    const inWorkspaceB = { ...USER, activeWorkspaceId: 'workspace-b' } as CurrentUser;
+    vi.mocked(refreshSession).mockResolvedValue({
+      ...sessionFor('user-1', 2),
+      workspaceId: 'workspace-b',
+    });
+    vi.mocked(fetchCurrentUser).mockResolvedValue(inWorkspaceB);
+
+    otherTab.postMessage('workspace-changed');
+    await vi.waitFor(() => expect(useAuthSessionStore.getState().user).toEqual(inWorkspaceB));
+
+    expect(useAuthSessionStore.getState()).toMatchObject({
+      status: 'authenticated',
+      workspaceId: 'workspace-b',
+    });
+    expect(useWorkspaceStore.getState().calls).toEqual({});
+    expect(fetchCurrentUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('a tab that missed the message reloads its user when a refresh brings another workspace', async () => {
+    const inWorkspaceB = { ...USER, activeWorkspaceId: 'workspace-b' } as CurrentUser;
+    vi.mocked(refreshSession).mockResolvedValue({
+      ...sessionFor('user-1', 2),
+      workspaceId: 'workspace-b',
+    });
+    vi.mocked(fetchCurrentUser).mockResolvedValue(inWorkspaceB);
+    const request = vi
+      .fn<(token: string) => Promise<string>>()
+      .mockRejectedValueOnce(tokenRejected())
+      .mockResolvedValue('data');
+
+    await expect(withAccessToken(request)).resolves.toBe('data');
+    await vi.waitFor(() => expect(useAuthSessionStore.getState().user).toEqual(inWorkspaceB));
   });
 
   it('a refresh in flight when another tab signs in does not decide who the cookie belongs to', async () => {

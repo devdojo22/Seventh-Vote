@@ -164,15 +164,17 @@ export function getWorkspaceSettings(workspaceId: string): Promise<WorkspaceSett
   );
 }
 
+type OpenedSettings = Pick<WorkspaceSettings, 'workspaceId' | 'updatedAt'>;
+
 export async function updateVoteRules(
-  workspaceId: string,
+  opened: OpenedSettings,
   voteRules: VoteRules,
 ): Promise<WorkspaceSettings> {
   const settings = await withAccessToken((bearer) =>
-    apiRequest(`${workspacePath(workspaceId)}/settings`, {
+    apiRequest(`${workspacePath(opened.workspaceId)}/settings`, {
       method: 'PUT',
       bearer,
-      body: { voteRules },
+      body: { voteRules, expectedUpdatedAt: opened.updatedAt },
       schema: workspaceSettingsSchema,
     }),
   );
@@ -181,14 +183,14 @@ export async function updateVoteRules(
 }
 
 export async function updateCouncilProfile(
-  workspaceId: string,
+  opened: OpenedSettings,
   councilProfile: CouncilProfileSettings | null,
 ): Promise<WorkspaceSettings> {
   const settings = await withAccessToken((bearer) =>
-    apiRequest(`${workspacePath(workspaceId)}/council-profile`, {
+    apiRequest(`${workspacePath(opened.workspaceId)}/council-profile`, {
       method: 'PUT',
       bearer,
-      body: { councilProfile },
+      body: { councilProfile, expectedUpdatedAt: opened.updatedAt },
       schema: workspaceSettingsSchema,
     }),
   );

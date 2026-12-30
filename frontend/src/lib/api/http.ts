@@ -44,6 +44,8 @@ export class ApiError extends Error {
   }
 }
 
+const UNEXPLAINED_ERROR = 'Something went wrong. Please try again in a moment.';
+
 export class NetworkError extends Error {
   override readonly name = 'NetworkError';
 }
@@ -116,7 +118,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions<T>)
     const body = isRecord(payload) ? payload : {};
     throw new ApiError(
       response.status,
-      typeof body.error === 'string' ? body.error : response.statusText,
+      typeof body.error === 'string' ? body.error : UNEXPLAINED_ERROR,
       {
         code: readErrorCode(body.code),
         fieldErrors: readFieldErrors(body.details),

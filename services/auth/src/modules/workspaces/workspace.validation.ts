@@ -101,7 +101,11 @@ export const voteRulesSchema = z
     path: ['quorum'],
   });
 
-export const updateSettingsSchema = z.object({ voteRules: voteRulesSchema }).strict();
+const expectedUpdatedAtSchema = z.string().datetime({ offset: true });
+
+export const updateSettingsSchema = z
+  .object({ voteRules: voteRulesSchema, expectedUpdatedAt: expectedUpdatedAtSchema })
+  .strict();
 
 export const SOURCE_CAVEATS_MAX = 10;
 
@@ -151,7 +155,9 @@ export const councilProfileSchema = z
   })
   .strict();
 
-export const updateCouncilProfileSchema = z.object({ councilProfile: councilProfileSchema.nullable() }).strict();
+export const updateCouncilProfileSchema = z
+  .object({ councilProfile: councilProfileSchema.nullable(), expectedUpdatedAt: expectedUpdatedAtSchema })
+  .strict();
 
 export const updateSeatLimitSchema = z
   .object({

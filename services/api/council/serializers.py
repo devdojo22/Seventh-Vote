@@ -391,7 +391,8 @@ class CouncilOfficerSerializer(serializers.ModelSerializer):
     """One officer term. The view passes workspace_id in the context; the member must belong to that workspace,
     and two terms for the same office may not overlap."""
 
-    # Limited to this workspace's active members in get_fields, so a member of another workspace gets the same
+    # Limited to this workspace's active members in get_fields (plus, on an edit, the member who already holds the
+    # term: archiving a dossier must not stop its term from being ended), so a member of another workspace gets the same
     # answer as an id that doesn't exist: nothing about other workspaces can be learned from the error.
     memberId = serializers.PrimaryKeyRelatedField(
         source="member",
@@ -399,6 +400,7 @@ class CouncilOfficerSerializer(serializers.ModelSerializer):
         error_messages={"does_not_exist": MEMBER_CHOICE_ERROR, "incorrect_type": MEMBER_CHOICE_ERROR},
     )
     memberName = serializers.CharField(source="member.name", read_only=True)
+    memberArchived = serializers.SerializerMethodField()
     startDate = serializers.DateField(source="start_date", allow_null=True, required=False)
     endDate = serializers.DateField(source="end_date", allow_null=True, required=False)
     sourceLabel = serializers.CharField(source="source_label", max_length=200, allow_blank=True, required=False)
@@ -406,13 +408,20 @@ class CouncilOfficerSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CouncilOfficer
-        fields = ["id", "office", "memberId", "memberName", "title", "startDate", "endDate", "sourceLabel", "sourceUrl"]
+        fields = ["id", "office", "memberId", "memberName", "memberArchived", "title", "startDate", "endDate",
+                  "sourceLabel", "sourceUrl"]
+
+    def get_memberArchived(self, officer) -> bool:
+        return officer.member.archived_at is not None
 
     def get_fields(self):
         fields = super().get_fields()
         workspace_id = self.context.get("workspace_id")
         if workspace_id is not None:
-            fields["memberId"].queryset = Member.objects.filter(workspace_id=workspace_id, archived_at__isnull=True)
+            selectable = Q(archived_at__isnull=True)
+            if isinstance(self.instance, CouncilOfficer):
+                selectable |= Q(pk=self.instance.member_id)
+            fields["memberId"].queryset = Member.objects.filter(selectable, workspace_id=workspace_id)
         return fields
 
     def validate(self, data):

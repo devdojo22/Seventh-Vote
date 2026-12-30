@@ -22,7 +22,8 @@ import {
 
 const SESSION_PATH = '/session';
 
-const SEGMENT_GROUP_CLASS = 'flex shrink-0 gap-0.5 overflow-x-auto rounded-xl bg-paper p-1';
+const SEGMENT_GROUP_CLASS =
+  'flex max-w-full shrink-0 gap-0.5 overflow-x-auto rounded-xl bg-paper p-1';
 
 function segmentClass(selected: boolean): string {
   return `inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-[13px] whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-navy focus-visible:outline-none ${

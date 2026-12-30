@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Callout } from '@/components/ui/Callout';
 import { CONTROL_CLASS, ErrorMessage, Field } from '@/components/ui/Field';
 import { Modal } from '@/components/ui/Modal';
+import { useOfficesHeld } from '@/features/leadership/use-offices-held';
 
 export const REVIEW_NOTE_MAX = 500;
 
@@ -171,18 +173,21 @@ export function UnsavedChangesDialog({
 }
 
 export function ArchiveDossierDialog({
+  memberId,
   name,
   busy,
   error,
   onCancel,
   onConfirm,
 }: {
+  memberId: string;
   name: string;
   busy: boolean;
   error: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const offices = useOfficesHeld(memberId);
   return (
     <Modal labelledBy="archive-dossier-title" onClose={onCancel}>
       <div className="grid gap-4 p-5 sm:p-6">
@@ -194,6 +199,13 @@ export function ArchiveDossierDialog({
           its review history are kept, and it can still be opened read-only from the Archived list,
           where it can be restored.
         </p>
+        {offices.length > 0 && (
+          <Callout title={`${name} is recorded as ${offices.join(' and ')}`}>
+            While the dossier is archived, the Chamber shows the office as “Not set”. The term is
+            kept, and it shows again if the dossier is restored. The Principal can end or replace it
+            on the Vote rules page.
+          </Callout>
+        )}
         <ErrorMessage message={error} />
         <div className="flex flex-col gap-3 sm:flex-row sm:justify-end">
           <Button variant="secondary" onClick={onCancel} data-autofocus>
